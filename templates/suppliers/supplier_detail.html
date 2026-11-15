@@ -1,0 +1,131 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}{{ supplier.name }} - PharmaFlow{% endblock %}
+{% block page_title %}{{ supplier.name }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'suppliers:supplier_list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-arrow-left"></i> Back to Suppliers
+</a>
+<a href="{% url 'suppliers:purchase_create' %}" class="btn btn-success btn-sm me-2">
+    <i class="bi bi-cart-plus"></i> New Purchase Order
+</a>
+<a href="{% url 'suppliers:supplier_edit' supplier.pk %}" class="btn btn-primary btn-sm me-2">
+    <i class="bi bi-pencil"></i> Edit
+</a>
+<a href="{% url 'suppliers:supplier_delete' supplier.pk %}" class="btn btn-outline-danger btn-sm">
+    <i class="bi bi-trash"></i> Delete
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Supplier Details -->
+    <div class="col-lg-4">
+        <div class="content-card">
+            <div class="card-header">
+                <i class="bi bi-building text-primary"></i> Company Details
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Company Name</span>
+                    <h5 class="fw-bold mb-0">{{ supplier.name }}</h5>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Contact Representative</span>
+                    <span>{{ supplier.contact_person|default:"None listed" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Phone Number</span>
+                    <span>{{ supplier.phone|default:"-" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Email</span>
+                    <span>{{ supplier.email|default:"-" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">GST Number</span>
+                    <span>{{ supplier.gst_number|default:"-" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Address</span>
+                    <p class="small text-secondary mb-0">{{ supplier.address|linebreaksbr|default:"-" }}</p>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Status</span>
+                    {% if supplier.is_active %}
+                    <span class="badge bg-success">Active Vendor</span>
+                    {% else %}
+                    <span class="badge bg-secondary">Inactive</span>
+                    {% endif %}
+                </div>
+                {% if supplier.notes %}
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Notes</span>
+                    <p class="small text-secondary mb-0">{{ supplier.notes|linebreaksbr }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Purchase History with this supplier -->
+    <div class="col-lg-8">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-clock-history text-primary"></i> Purchase Orders History</span>
+                <a href="{% url 'suppliers:purchase_create' %}" class="btn btn-sm btn-outline-success">
+                    <i class="bi bi-plus-lg"></i> Create Order
+                </a>
+            </div>
+            <div class="card-body p-0">
+                {% if purchases %}
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Order Date</th>
+                            <th>Invoice Ref</th>
+                            <th>Total Amount</th>
+                            <th>Status</th>
+                            <th class="text-end">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for po in purchases %}
+                        <tr>
+                            <td class="fw-bold"><a href="{% url 'suppliers:purchase_detail' po.pk %}">PO-{{ po.pk }}</a></td>
+                            <td>{{ po.order_date|date:"d M Y" }}</td>
+                            <td>{{ po.invoice_reference|default:"-" }}</td>
+                            <td class="fw-semibold">₹{{ po.total_amount|floatformat:2|intcomma }}</td>
+                            <td>
+                                {% if po.status == 'received' %}
+                                <span class="badge bg-success">Received</span>
+                                {% elif po.status == 'cancelled' %}
+                                <span class="badge bg-danger">Cancelled</span>
+                                {% else %}
+                                <span class="badge bg-warning text-dark">Pending</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                <a href="{% url 'suppliers:purchase_detail' po.pk %}" class="btn btn-sm btn-outline-primary">
+                                    View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-cart"></i>
+                    <h6>No purchase orders recorded yet</h6>
+                    <p class="small">Start recording inventory purchases from this supplier.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

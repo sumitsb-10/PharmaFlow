@@ -1,0 +1,229 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Dashboard - PharmaFlow{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Today's Revenue</div>
+                    <div class="stat-value">₹{{ today_revenue|floatformat:0|intcomma }}</div>
+                    <small class="text-muted">{{ today_bill_count }} bill{{ today_bill_count|pluralize }}</small>
+                </div>
+                <i class="bi bi-currency-rupee stat-icon text-primary"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card success">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Total Medicines</div>
+                    <div class="stat-value">{{ total_medicines }}</div>
+                    <small class="text-muted">Products in inventory</small>
+                </div>
+                <i class="bi bi-box-seam stat-icon text-success"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card warning">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Low Stock</div>
+                    <div class="stat-value">{{ low_stock_count }}</div>
+                    <small class="text-muted">Need reorder</small>
+                </div>
+                <i class="bi bi-exclamation-triangle stat-icon text-warning"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card danger">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Expired Batches</div>
+                    <div class="stat-value">{{ expired_count }}</div>
+                    <small class="text-muted">{{ near_expiry_count }} near expiry</small>
+                </div>
+                <i class="bi bi-calendar-x stat-icon text-danger"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Recent Sales -->
+    <div class="col-lg-6">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-receipt"></i> Recent Sales</span>
+                <a href="{% url 'sales:sale_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_sales %}
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Invoice</th>
+                            <th>Customer</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sale in recent_sales %}
+                        <tr>
+                            <td><a href="{{ sale.get_absolute_url }}">{{ sale.invoice_number }}</a></td>
+                            <td>{{ sale.customer_name }}</td>
+                            <td>₹{{ sale.total_amount|floatformat:2|intcomma }}</td>
+                            <td>{{ sale.sale_date|date:"d M Y" }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-receipt"></i>
+                    <p>No sales recorded yet.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Low Stock Alerts -->
+    <div class="col-lg-6">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-exclamation-triangle text-warning"></i> Low Stock Alerts</span>
+                <a href="{% url 'inventory:medicine_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                {% if low_stock_medicines %}
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Current Stock</th>
+                            <th>Reorder Level</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for med in low_stock_medicines %}
+                        <tr>
+                            <td><a href="{{ med.get_absolute_url }}">{{ med.name }}</a></td>
+                            <td>
+                                <span class="badge badge-stock-low">{{ med.total_stock }}</span>
+                            </td>
+                            <td>{{ med.reorder_level }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-check-circle text-success"></i>
+                    <p>All medicines are sufficiently stocked.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Purchases -->
+    <div class="col-lg-6">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-truck"></i> Recent Purchases</span>
+                <a href="{% url 'suppliers:purchase_list' %}" class="btn btn-sm btn-outline-primary">View All</a>
+            </div>
+            <div class="card-body p-0">
+                {% if recent_purchases %}
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Supplier</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for po in recent_purchases %}
+                        <tr>
+                            <td><a href="{{ po.get_absolute_url }}">PO-{{ po.pk }}</a></td>
+                            <td>{{ po.supplier.name }}</td>
+                            <td>₹{{ po.total_amount|floatformat:2|intcomma }}</td>
+                            <td>
+                                <span class="badge bg-{% if po.status == 'received' %}success{% elif po.status == 'cancelled' %}danger{% else %}warning{% endif %}">
+                                    {{ po.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-truck"></i>
+                    <p>No purchase orders recorded yet.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Near-Expiry Batches -->
+    <div class="col-lg-6">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-calendar-x text-danger"></i> Expiry Alerts</span>
+                <a href="{% url 'inventory:medicine_list' %}" class="btn btn-sm btn-outline-primary">View Inventory</a>
+            </div>
+            <div class="card-body p-0">
+                {% if near_expiry_batches or expired_batches %}
+                <table class="table table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Batch</th>
+                            <th>Expiry</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for batch in expired_batches %}
+                        <tr class="table-danger">
+                            <td>{{ batch.medicine.name }}</td>
+                            <td>{{ batch.batch_number }}</td>
+                            <td>{{ batch.expiry_date|date:"d M Y" }}</td>
+                            <td><span class="badge badge-expired">Expired</span></td>
+                        </tr>
+                        {% endfor %}
+                        {% for batch in near_expiry_batches %}
+                        <tr class="table-warning">
+                            <td>{{ batch.medicine.name }}</td>
+                            <td>{{ batch.batch_number }}</td>
+                            <td>{{ batch.expiry_date|date:"d M Y" }}</td>
+                            <td><span class="badge badge-near-expiry">Near Expiry</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4">
+                    <i class="bi bi-check-circle text-success"></i>
+                    <p>No expired or near-expiry batches.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

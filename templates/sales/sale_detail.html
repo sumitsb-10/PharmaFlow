@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}{{ sale.invoice_number }} - PharmaFlow{% endblock %}
+{% block page_title %}Invoice {{ sale.invoice_number }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-arrow-left"></i> Back to Sales
+</a>
+<a href="{% url 'sales:sale_create' %}" class="btn btn-success btn-sm me-2">
+    <i class="bi bi-plus-circle"></i> New Bill
+</a>
+<button class="btn btn-primary btn-sm no-print" onclick="window.print()">
+    <i class="bi bi-printer"></i> Print Invoice
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="content-card p-4">
+            <!-- Invoice Header -->
+            <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+                <div>
+                    <h3 class="fw-bold text-primary mb-1"><i class="bi bi-capsule"></i> PharmaFlow Pharmacy</h3>
+                    <p class="text-muted small mb-0">123 Healthcare Boulevard, Medical Enclave</p>
+                    <p class="text-muted small mb-0">Phone: +91 98765 43210 | GSTIN: 27AAAAA0000A1Z5</p>
+                </div>
+                <div class="text-end">
+                    <h4 class="fw-bold mb-1">INVOICE</h4>
+                    <span class="badge bg-primary fs-6">{{ sale.invoice_number }}</span>
+                    <p class="text-muted small mt-2 mb-0">Date: {{ sale.sale_date|date:"d M Y, h:i A" }}</p>
+                    <p class="text-muted small mb-0">Billed by: {{ sale.created_by.username|default:"Staff" }}</p>
+                </div>
+            </div>
+
+            <!-- Customer & Payment Details -->
+            <div class="row mb-4">
+                <div class="col-sm-6">
+                    <h6 class="text-muted text-uppercase small fw-bold">Billed To:</h6>
+                    <h5 class="fw-bold mb-1">{{ sale.customer_name }}</h5>
+                    {% if sale.customer_phone %}
+                    <p class="text-muted small mb-0"><i class="bi bi-telephone"></i> {{ sale.customer_phone }}</p>
+                    {% endif %}
+                </div>
+                <div class="col-sm-6 text-sm-end">
+                    <h6 class="text-muted text-uppercase small fw-bold">Payment Details:</h6>
+                    <p class="mb-1"><strong>Payment Method:</strong> <span class="text-uppercase badge bg-secondary">{{ sale.payment_method }}</span></p>
+                    <p class="mb-0"><strong>Status:</strong> <span class="badge bg-success">PAID</span></p>
+                </div>
+            </div>
+
+            <!-- Items Table -->
+            <div class="table-responsive mb-4">
+                <table class="table table-bordered align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 5%;">#</th>
+                            <th style="width: 35%;">Medicine Description</th>
+                            <th style="width: 15%;">Batch</th>
+                            <th style="width: 15%;">Expiry</th>
+                            <th style="width: 10%;" class="text-center">Qty</th>
+                            <th style="width: 10%;" class="text-end">Unit Price</th>
+                            <th style="width: 10%;" class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <strong>{{ item.medicine.name }}</strong>
+                                {% if item.medicine.generic_name %}
+                                <br><small class="text-muted">{{ item.medicine.generic_name }}</small>
+                                {% endif %}
+                            </td>
+                            <td><code>{{ item.batch.batch_number }}</code></td>
+                            <td><small>{{ item.batch.expiry_date|date:"m/Y" }}</small></td>
+                            <td class="text-center">{{ item.quantity }}</td>
+                            <td class="text-end">₹{{ item.unit_price|floatformat:2|intcomma }}</td>
+                            <td class="text-end fw-semibold">₹{{ item.total_price|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Totals Calculation -->
+            <div class="row justify-content-end mb-4">
+                <div class="col-md-5">
+                    <table class="table table-sm table-borderless">
+                        <tr>
+                            <td class="text-muted">Subtotal:</td>
+                            <td class="text-end fw-semibold">₹{{ sale.subtotal|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% if sale.tax_percent > 0 %}
+                        <tr>
+                            <td class="text-muted">GST/Tax ({{ sale.tax_percent }}%):</td>
+                            <td class="text-end fw-semibold">+₹{{ sale.tax_amount|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endif %}
+                        {% if sale.discount > 0 %}
+                        <tr>
+                            <td class="text-muted">Discount:</td>
+                            <td class="text-end text-danger fw-semibold">-₹{{ sale.discount|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endif %}
+                        <tr class="border-top border-2">
+                            <td class="fw-bold fs-5">Grand Total:</td>
+                            <td class="text-end fw-bold fs-5 text-success">₹{{ sale.total_amount|floatformat:2|intcomma }}</td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            {% if sale.notes %}
+            <div class="border-top pt-3 mb-3">
+                <span class="text-muted small d-block">Notes:</span>
+                <p class="small text-secondary mb-0">{{ sale.notes }}</p>
+            </div>
+            {% endif %}
+
+            <div class="border-top pt-3 text-center text-muted small">
+                <p class="mb-0">Thank you for your visit! Medicines once sold cannot be returned without original cash memo.</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

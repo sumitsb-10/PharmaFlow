@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}PO-{{ purchase.pk }} - PharmaFlow{% endblock %}
+{% block page_title %}Purchase Order #{{ purchase.pk }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'suppliers:purchase_list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-arrow-left"></i> Back to Orders
+</a>
+{% if purchase.status == 'pending' %}
+<a href="{% url 'suppliers:purchase_receive' purchase.pk %}" class="btn btn-success btn-sm me-2">
+    <i class="bi bi-box-arrow-in-down"></i> Receive Stock into Inventory
+</a>
+{% endif %}
+<button class="btn btn-outline-primary btn-sm no-print" onclick="window.print()">
+    <i class="bi bi-printer"></i> Print
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <!-- Purchase Order Info -->
+    <div class="col-lg-4">
+        <div class="content-card">
+            <div class="card-header">
+                <i class="bi bi-receipt text-primary"></i> Order Summary
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Status</span>
+                    {% if purchase.status == 'received' %}
+                    <span class="badge bg-success fs-6">Received & Added to Stock</span>
+                    {% elif purchase.status == 'cancelled' %}
+                    <span class="badge bg-danger fs-6">Cancelled</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark fs-6">Pending Delivery</span>
+                    {% endif %}
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Supplier</span>
+                    <a href="{% url 'suppliers:supplier_detail' purchase.supplier.pk %}" class="fw-bold fs-5 text-decoration-none">
+                        {{ purchase.supplier.name }}
+                    </a>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Order Date</span>
+                    <span>{{ purchase.order_date|date:"d M Y" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Supplier Invoice Ref</span>
+                    <span>{{ purchase.invoice_reference|default:"Not specified" }}</span>
+                </div>
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Total Bill Amount</span>
+                    <h4 class="fw-bold text-success mb-0">₹{{ purchase.total_amount|floatformat:2|intcomma }}</h4>
+                </div>
+                {% if purchase.notes %}
+                <div class="mb-3">
+                    <span class="text-muted d-block small">Notes</span>
+                    <p class="small text-secondary mb-0">{{ purchase.notes|linebreaksbr }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Items in Purchase Order -->
+    <div class="col-lg-8">
+        <div class="content-card">
+            <div class="card-header">
+                <i class="bi bi-box text-primary"></i> Purchased Medicines & Batches ({{ items.count }})
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th>Medicine</th>
+                            <th>Batch No.</th>
+                            <th>Expiry Date</th>
+                            <th>Quantity</th>
+                            <th>Unit Cost</th>
+                            <th>Selling Price</th>
+                            <th class="text-end">Total Cost</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td class="fw-semibold">
+                                <a href="{% url 'inventory:medicine_detail' item.medicine.pk %}" class="text-decoration-none">
+                                    {{ item.medicine.name }}
+                                </a>
+                            </td>
+                            <td><code>{{ item.batch_number }}</code></td>
+                            <td>{{ item.expiry_date|date:"d M Y" }}</td>
+                            <td><span class="badge bg-light text-dark">{{ item.quantity }}</span></td>
+                            <td>₹{{ item.unit_cost|floatformat:2|intcomma }}</td>
+                            <td>₹{{ item.selling_price|floatformat:2|intcomma }}</td>
+                            <td class="text-end fw-bold">₹{{ item.total_cost|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="table-light">
+                            <th colspan="6" class="text-end">Grand Total:</th>
+                            <th class="text-end text-success fs-5">₹{{ purchase.total_amount|floatformat:2|intcomma }}</th>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

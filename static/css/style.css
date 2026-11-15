@@ -1,0 +1,329 @@
+/* ===== Root Variables ===== */
+:root {
+    --sidebar-width: 250px;
+    --sidebar-bg: #1a237e;
+    --sidebar-hover: #283593;
+    --sidebar-active: #3949ab;
+    --primary: #1565c0;
+    --primary-light: #e3f2fd;
+    --success: #2e7d32;
+    --warning: #f57f17;
+    --danger: #c62828;
+    --gray-100: #f8f9fa;
+    --gray-200: #e9ecef;
+    --gray-600: #6c757d;
+    --top-navbar-height: 60px;
+}
+
+/* ===== Sidebar ===== */
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: var(--sidebar-width);
+    height: 100vh;
+    background: var(--sidebar-bg);
+    color: #fff;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    transition: width 0.3s ease;
+    overflow-x: hidden;
+}
+
+.sidebar.collapsed {
+    width: 0;
+}
+
+.sidebar-header {
+    padding: 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-header h4 {
+    margin: 0;
+    font-size: 1.25rem;
+    white-space: nowrap;
+}
+
+.sidebar-nav {
+    list-style: none;
+    padding: 10px 0;
+    margin: 0;
+    flex: 1;
+}
+
+.sidebar-nav li a {
+    display: block;
+    padding: 12px 20px;
+    color: rgba(255, 255, 255, 0.8);
+    text-decoration: none;
+    transition: all 0.2s;
+    white-space: nowrap;
+}
+
+.sidebar-nav li a:hover {
+    background: var(--sidebar-hover);
+    color: #fff;
+}
+
+.sidebar-nav li.active a {
+    background: var(--sidebar-active);
+    color: #fff;
+    border-left: 3px solid #fff;
+}
+
+.sidebar-nav li a i {
+    margin-right: 10px;
+    font-size: 1.1rem;
+}
+
+.sidebar-footer {
+    padding: 15px 20px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.user-info {
+    font-size: 0.9rem;
+    white-space: nowrap;
+}
+
+.user-info i {
+    margin-right: 8px;
+}
+
+/* ===== Main Content ===== */
+.main-content {
+    margin-left: var(--sidebar-width);
+    transition: margin-left 0.3s ease;
+    min-height: 100vh;
+    background: var(--gray-100);
+}
+
+.main-content.expanded {
+    margin-left: 0;
+}
+
+/* ===== Top Navbar ===== */
+.top-navbar {
+    height: var(--top-navbar-height);
+    background: #fff;
+    border-bottom: 1px solid var(--gray-200);
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+}
+
+.sidebar-toggle {
+    font-size: 1.5rem;
+    color: var(--gray-600);
+    margin-right: 15px;
+}
+
+.page-title {
+    font-weight: 600;
+    color: #333;
+}
+
+/* ===== Dashboard Cards ===== */
+.stat-card {
+    background: #fff;
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transition: transform 0.2s;
+    border-left: 4px solid var(--primary);
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+}
+
+.stat-card.success {
+    border-left-color: var(--success);
+}
+
+.stat-card.warning {
+    border-left-color: var(--warning);
+}
+
+.stat-card.danger {
+    border-left-color: var(--danger);
+}
+
+.stat-card .stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #333;
+}
+
+.stat-card .stat-label {
+    font-size: 0.85rem;
+    color: var(--gray-600);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.stat-card .stat-icon {
+    font-size: 2.5rem;
+    opacity: 0.3;
+}
+
+/* ===== Content Cards ===== */
+.content-card {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    margin-bottom: 20px;
+}
+
+.content-card .card-header {
+    background: transparent;
+    border-bottom: 1px solid var(--gray-200);
+    padding: 15px 20px;
+    font-weight: 600;
+}
+
+.content-card .card-body {
+    padding: 20px;
+}
+
+/* ===== Tables ===== */
+.table-container {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    overflow: hidden;
+}
+
+.table-container .table {
+    margin-bottom: 0;
+}
+
+.table-container .table thead th {
+    background: var(--gray-100);
+    border-bottom: 2px solid var(--gray-200);
+    font-weight: 600;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--gray-600);
+    padding: 12px 15px;
+}
+
+.table-container .table tbody td {
+    padding: 12px 15px;
+    vertical-align: middle;
+}
+
+/* ===== Badges ===== */
+.badge-stock-ok {
+    background: #e8f5e9;
+    color: #2e7d32;
+}
+
+.badge-stock-low {
+    background: #fff3e0;
+    color: #e65100;
+}
+
+.badge-expired {
+    background: #ffebee;
+    color: #c62828;
+}
+
+.badge-near-expiry {
+    background: #fff8e1;
+    color: #f57f17;
+}
+
+/* ===== Forms ===== */
+.form-card {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    padding: 30px;
+    max-width: 800px;
+}
+
+.form-card .form-label {
+    font-weight: 500;
+    color: #333;
+}
+
+/* ===== Search Bar ===== */
+.search-bar {
+    background: #fff;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    padding: 15px 20px;
+    margin-bottom: 20px;
+}
+
+/* ===== Action Buttons ===== */
+.btn-action {
+    padding: 4px 8px;
+    font-size: 0.85rem;
+}
+
+/* ===== Login Page ===== */
+.login-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--sidebar-bg) 0%, var(--primary) 100%);
+}
+
+.login-card {
+    background: #fff;
+    border-radius: 15px;
+    padding: 40px;
+    width: 100%;
+    max-width: 420px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+}
+
+.login-card h3 {
+    color: var(--sidebar-bg);
+    font-weight: 700;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 768px) {
+    .sidebar {
+        width: 0;
+    }
+    .main-content {
+        margin-left: 0;
+    }
+    .sidebar.show {
+        width: var(--sidebar-width);
+    }
+}
+
+/* ===== Empty State ===== */
+.empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--gray-600);
+}
+
+.empty-state i {
+    font-size: 4rem;
+    margin-bottom: 15px;
+    opacity: 0.4;
+}
+
+/* ===== Print Styles ===== */
+@media print {
+    .sidebar, .top-navbar, .no-print {
+        display: none !important;
+    }
+    .main-content {
+        margin-left: 0 !important;
+    }
+}

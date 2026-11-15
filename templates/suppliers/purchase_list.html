@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Purchase Orders - PharmaFlow{% endblock %}
+{% block page_title %}Purchase Orders{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'suppliers:supplier_list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-people"></i> Suppliers List
+</a>
+<a href="{% url 'suppliers:purchase_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-cart-plus"></i> New Purchase Order
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="search-bar">
+    <form method="get" class="row g-3">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by supplier name or invoice ref...">
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="status" class="form-select">
+                <option value="">All Statuses</option>
+                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending</option>
+                <option value="received" {% if status_filter == 'received' %}selected{% endif %}>Received</option>
+                <option value="cancelled" {% if status_filter == 'cancelled' %}selected{% endif %}>Cancelled</option>
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">Filter</button>
+            {% if query or status_filter %}
+            <a href="{% url 'suppliers:purchase_list' %}" class="btn btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="table-container">
+    {% if purchases %}
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Order ID</th>
+                <th>Supplier</th>
+                <th>Order Date</th>
+                <th>Invoice Ref</th>
+                <th>Total Cost</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for po in purchases %}
+            <tr>
+                <td class="fw-bold">
+                    <a href="{% url 'suppliers:purchase_detail' po.pk %}" class="text-decoration-none">
+                        PO-{{ po.pk }}
+                    </a>
+                </td>
+                <td>{{ po.supplier.name }}</td>
+                <td>{{ po.order_date|date:"d M Y" }}</td>
+                <td><small class="text-muted">{{ po.invoice_reference|default:"-" }}</small></td>
+                <td class="fw-semibold">₹{{ po.total_amount|floatformat:2|intcomma }}</td>
+                <td>
+                    {% if po.status == 'received' %}
+                    <span class="badge bg-success">Received (Stocked)</span>
+                    {% elif po.status == 'cancelled' %}
+                    <span class="badge bg-danger">Cancelled</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark">Pending Delivery</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    {% if po.status == 'pending' %}
+                    <a href="{% url 'suppliers:purchase_receive' po.pk %}" class="btn btn-sm btn-success me-1" title="Receive to Stock">
+                        <i class="bi bi-box-arrow-in-down"></i> Receive
+                    </a>
+                    {% endif %}
+                    <a href="{% url 'suppliers:purchase_detail' po.pk %}" class="btn btn-sm btn-outline-primary">
+                        View
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-bag-check"></i>
+        <h5>No purchase orders found</h5>
+        <p>Record stock purchases and batch deliveries from your suppliers.</p>
+        <a href="{% url 'suppliers:purchase_create' %}" class="btn btn-primary btn-sm">Create First Purchase Order</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

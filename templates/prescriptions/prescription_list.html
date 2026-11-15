@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}Prescriptions - PharmaFlow{% endblock %}
+{% block page_title %}Prescription Records & Archive{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'prescriptions:prescription_upload' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-upload"></i> Upload Prescription
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="search-bar">
+    <form method="get" class="row g-3">
+        <div class="col-md-9">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by patient name, doctor, or patient phone number...">
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">Search</button>
+            {% if query %}
+            <a href="{% url 'prescriptions:prescription_list' %}" class="btn btn-outline-secondary">Reset</a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="table-container">
+    {% if prescriptions %}
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Rx ID</th>
+                <th>Patient Name</th>
+                <th>Patient Phone</th>
+                <th>Doctor</th>
+                <th>Prescription Date</th>
+                <th>Uploaded</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for rx in prescriptions %}
+            <tr>
+                <td class="fw-bold">
+                    <a href="{% url 'prescriptions:prescription_detail' rx.pk %}" class="text-decoration-none">
+                        Rx-{{ rx.pk }}
+                    </a>
+                </td>
+                <td class="fw-semibold">{{ rx.patient_name }}</td>
+                <td>{{ rx.patient_phone|default:"-" }}</td>
+                <td>{{ rx.doctor_name|default:"Not specified" }}</td>
+                <td>{{ rx.prescription_date|date:"d M Y" }}</td>
+                <td><small class="text-muted">{{ rx.created_at|date:"d M Y, h:i A" }}</small></td>
+                <td class="text-end">
+                    <a href="{% url 'prescriptions:prescription_detail' rx.pk %}" class="btn btn-sm btn-outline-primary" title="View Document">
+                        <i class="bi bi-eye"></i> View
+                    </a>
+                    <a href="{% url 'prescriptions:prescription_edit' rx.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit Metadata">
+                        <i class="bi bi-pencil"></i>
+                    </a>
+                    <a href="{% url 'prescriptions:prescription_delete' rx.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                        <i class="bi bi-trash"></i>
+                    </a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-file-earmark-medical"></i>
+        <h5>No prescriptions archived</h5>
+        <p>Digitally store doctor prescriptions and link them with patient sales records.</p>
+        <a href="{% url 'prescriptions:prescription_upload' %}" class="btn btn-primary btn-sm">Upload First Prescription</a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

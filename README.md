@@ -263,9 +263,31 @@ The project will be evaluated on functional correctness, database design, integr
 
 ## Project Status
 
-**Status:** In development
+**Status:** 50% Core Implementation Complete (Phase 1 & Phase 2 Active)
 
-Features listed in this README represent the planned scope and should not be considered implemented until completed and tested.
+### Implemented Modules (50% Milestone):
+1. **Inventory Management**:
+   - Medicine cataloging with generic names, manufacturers, prescription flags, and reorder levels.
+   - Batch tracking with expiry dates, stock quantities, and purchase/selling prices.
+   - Real-time stock status calculations (Out of Stock, Low Stock alert thresholds, Active valid stock).
+   - Batch expiry alert filters (Expired vs. Near-Expiry within 90 days).
+2. **Suppliers & Purchase Orders**:
+   - Supplier / vendor registry with GSTIN and contact details.
+   - Purchase order tracking with multi-item line formsets.
+   - Stock Receipt workflow: atomically generates or increments batch stock in inventory upon PO confirmation.
+3. **Sales & Billing POS**:
+   - Live Point-of-Sale (POS) interface with instant AJAX medicine search and batch dropdown selection.
+   - Automatic line-total calculations, tax/GST percentage application, and discount deduction.
+   - Atomic stock validation and deduction (prevents overselling / negative stock).
+   - Printable invoices with custom invoice numbering (`INV-YYYYMMDD-XXXX`).
+4. **Prescription Archiving**:
+   - Prescription metadata storage (Patient, Doctor, Date, Phone, Notes).
+   - Protected document image upload and viewer.
+5. **Interactive Operational Dashboard**:
+   - Live revenue tracking, bill counts, low-stock alerts, expiry notifications, and recent activity feed.
+6. **Testing & Seed Data**:
+   - Automated test suite covering models, atomic transactions, inventory deduction, and view protection.
+   - Seed data command (`python manage.py seed_data`) creating default admin (`admin` / `admin123`) and sample pharmacy data.
 
 ## License
 

@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - PharmaFlow{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'suppliers:purchase_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Cancel
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <form method="post" novalidate id="po-form">
+            {% csrf_token %}
+
+            {% if form.errors or formset.errors %}
+            <div class="alert alert-danger">
+                Please check the form for errors and try again.
+            </div>
+            {% endif %}
+
+            <!-- Order Header Information -->
+            <div class="form-card mb-4">
+                <h5 class="mb-3"><i class="bi bi-file-earmark-text text-primary"></i> Order Details</h5>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label for="{{ form.supplier.id_for_label }}" class="form-label">Supplier *</label>
+                        {{ form.supplier }}
+                        {% if form.supplier.errors %}
+                        <div class="text-danger small mt-1">{{ form.supplier.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label for="{{ form.order_date.id_for_label }}" class="form-label">Order Date *</label>
+                        {{ form.order_date }}
+                        {% if form.order_date.errors %}
+                        <div class="text-danger small mt-1">{{ form.order_date.errors.0 }}</div>
+                        {% endif %}
+                    </div>
+                    <div class="col-md-4">
+                        <label for="{{ form.invoice_reference.id_for_label }}" class="form-label">Supplier Invoice Reference</label>
+                        {{ form.invoice_reference }}
+                    </div>
+                    <div class="col-12">
+                        <label for="{{ form.notes.id_for_label }}" class="form-label">Order Notes</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Line Items Formset -->
+            <div class="content-card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-cart text-primary"></i> Order Items</span>
+                </div>
+                <div class="card-body">
+                    {{ formset.management_form }}
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle" id="items-table">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 25%;">Medicine</th>
+                                    <th style="width: 15%;">Batch No.</th>
+                                    <th style="width: 15%;">Expiry Date</th>
+                                    <th style="width: 12%;">Qty</th>
+                                    <th style="width: 15%;">Unit Cost (₹)</th>
+                                    <th style="width: 15%;">Selling Price (₹)</th>
+                                    <th style="width: 3%;">Delete</th>
+                                </tr>
+                            </thead>
+                            <tbody id="formset-tbody">
+                                {% for item_form in formset %}
+                                <tr class="formset-row">
+                                    <td>
+                                        {{ item_form.id }}
+                                        {{ item_form.medicine }}
+                                        {% if item_form.medicine.errors %}
+                                        <div class="text-danger small">{{ item_form.medicine.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ item_form.batch_number }}
+                                        {% if item_form.batch_number.errors %}
+                                        <div class="text-danger small">{{ item_form.batch_number.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ item_form.expiry_date }}
+                                        {% if item_form.expiry_date.errors %}
+                                        <div class="text-danger small">{{ item_form.expiry_date.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ item_form.quantity }}
+                                        {% if item_form.quantity.errors %}
+                                        <div class="text-danger small">{{ item_form.quantity.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ item_form.unit_cost }}
+                                        {% if item_form.unit_cost.errors %}
+                                        <div class="text-danger small">{{ item_form.unit_cost.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {{ item_form.selling_price }}
+                                        {% if item_form.selling_price.errors %}
+                                        <div class="text-danger small">{{ item_form.selling_price.errors.0 }}</div>
+                                        {% endif %}
+                                    </td>
+                                    <td class="text-center">
+                                        {% if item_form.instance.pk %}
+                                            {{ item_form.DELETE }}
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2 mt-4">
+                <a href="{% url 'suppliers:purchase_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                <button type="submit" class="btn btn-primary px-4">
+                    <i class="bi bi-save"></i> Save Purchase Order
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
