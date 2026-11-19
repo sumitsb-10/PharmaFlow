@@ -46,12 +46,26 @@
                     <i class="bi bi-file-earmark-medical"></i> Prescriptions
                 </a>
             </li>
+            <li class="{% if request.resolver_match.app_name == 'reports' %}active{% endif %}">
+                <a href="{% url 'reports:list' %}">
+                    <i class="bi bi-graph-up"></i> Reports
+                </a>
+            </li>
         </ul>
         <div class="sidebar-footer">
             {% if user.is_authenticated %}
-            <div class="user-info">
-                <i class="bi bi-person-circle"></i>
-                <span>{{ user.username }}</span>
+            <div class="user-info d-flex align-items-center">
+                <i class="bi bi-person-circle fs-4"></i>
+                <div class="d-flex flex-column ms-2">
+                    <span class="fw-semibold">{{ user.username }}</span>
+                    {% if user.is_superuser %}
+                    <span class="badge bg-danger text-uppercase py-0" style="font-size: 0.65rem; width: fit-content;">Superuser</span>
+                    {% elif user.groups.all %}
+                    <span class="badge bg-info text-uppercase py-0" style="font-size: 0.65rem; width: fit-content;">{{ user.groups.first.name }}</span>
+                    {% else %}
+                    <span class="text-white-50" style="font-size: 0.65rem;">Staff</span>
+                    {% endif %}
+                </div>
             </div>
             <a href="{% url 'logout' %}" class="btn btn-outline-light btn-sm w-100 mt-2">
                 <i class="bi bi-box-arrow-right"></i> Logout

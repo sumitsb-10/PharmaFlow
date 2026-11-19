@@ -19,6 +19,12 @@ urlpatterns = [
     path('suppliers/', include('suppliers.urls')),
     path('sales/', include('sales.urls')),
     path('prescriptions/', include('prescriptions.urls')),
+
+
+
+
+    path('reports/', include('reports.urls')),
+
 ]
 
 if settings.DEBUG:

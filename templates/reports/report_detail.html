@@ -1,0 +1,209 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Report: {{ report.period|date:"F Y" }} - PharmaFlow{% endblock %}
+{% block page_title %}Financial Report: {{ report.period|date:"F Y" }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'reports:list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-arrow-left"></i> Back to Reports
+</a>
+<a href="{% url 'reports:export_csv' report.pk %}" class="btn btn-success btn-sm me-2">
+    <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+</a>
+<form method="post" action="{% url 'reports:generate' %}" class="d-inline">
+    {% csrf_token %}
+    <input type="hidden" name="month" value="{{ report.period.month }}">
+    <input type="hidden" name="year" value="{{ report.period.year }}">
+    <button type="submit" class="btn btn-primary btn-sm">
+        <i class="bi bi-arrow-clockwise"></i> Refresh Data
+    </button>
+</form>
+{% endblock %}
+
+{% block content %}
+<!-- Metric Cards -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Total Monthly Revenue</div>
+                    <div class="stat-value">₹{{ report.total_sales|floatformat:2|intcomma }}</div>
+                    <small class="text-muted">{{ report.order_count }} billed sale{{ report.order_count|pluralize }}</small>
+                </div>
+                <i class="bi bi-cash-stack stat-icon text-primary"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card success">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Gross Profit</div>
+                    <div class="stat-value">₹{{ report.gross_profit|floatformat:2|intcomma }}</div>
+                    <small class="text-muted">Margin: {{ report.gross_margin_percent }}%</small>
+                </div>
+                <i class="bi bi-graph-up stat-icon text-success"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card warning">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Cost of Goods (COGS)</div>
+                    <div class="stat-value">₹{{ report.total_cogs|floatformat:2|intcomma }}</div>
+                    <small class="text-muted">Inventory procurement</small>
+                </div>
+                <i class="bi bi-cart-dash stat-icon text-warning"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="stat-label">Tax / GST Collected</div>
+                    <div class="stat-value">₹{{ report.tax_collected|floatformat:2|intcomma }}</div>
+                    <small class="text-muted">Tax liability</small>
+                </div>
+                <i class="bi bi-receipt-cutoff stat-icon text-info"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mb-4">
+    <!-- Top Selling Products in Period -->
+    <div class="col-lg-7">
+        <div class="content-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-trophy"></i> Top Dispensed Medicines</span>
+                <span class="badge bg-light text-dark border">Top {{ top_items|length }}</span>
+            </div>
+            <div class="card-body p-0">
+                {% if top_items %}
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Medicine</th>
+                            <th class="text-center">Units Sold</th>
+                            <th class="text-end">Revenue Generated</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in top_items %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <a href="{% url 'inventory:medicine_detail' item.medicine__pk %}" class="fw-semibold text-decoration-none">
+                                    {{ item.medicine__name }}
+                                </a>
+                            </td>
+                            <td class="text-center">
+                                <span class="badge bg-primary">{{ item.total_qty }}</span>
+                            </td>
+                            <td class="text-end fw-semibold">₹{{ item.total_revenue|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4 text-center text-muted">
+                    <p class="mb-0">No item details recorded for this month.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Methods Breakdown -->
+    <div class="col-lg-5">
+        <div class="content-card">
+            <div class="card-header">
+                <span><i class="bi bi-credit-card"></i> Revenue by Payment Method</span>
+            </div>
+            <div class="card-body p-0">
+                {% if payment_breakdown %}
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th>Method</th>
+                            <th class="text-center">Bills</th>
+                            <th class="text-end">Total Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for pay in payment_breakdown %}
+                        <tr>
+                            <td class="fw-semibold text-uppercase">
+                                <span class="badge bg-secondary me-1">{{ pay.payment_method }}</span>
+                            </td>
+                            <td class="text-center">{{ pay.count }}</td>
+                            <td class="text-end fw-semibold text-primary">₹{{ pay.total|floatformat:2|intcomma }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                <div class="empty-state py-4 text-center text-muted">
+                    <p class="mb-0">No payment records available.</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sales Orders in Month -->
+<div class="content-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-receipt"></i> Monthly Orders (Showing {% if total_sales_count > 20 %}First 20 of {{ total_sales_count }}{% else %}{{ total_sales_count }}{% endif %})</span>
+        <a href="{% url 'sales:sale_list' %}" class="btn btn-sm btn-outline-primary">View All in Sales</a>
+    </div>
+    <div class="card-body p-0">
+        {% if month_sales %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Invoice #</th>
+                        <th>Customer</th>
+                        <th>Payment</th>
+                        <th>Date & Time</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sale in month_sales %}
+                    <tr>
+                        <td>
+                            <a href="{% url 'sales:sale_detail' sale.pk %}" class="fw-bold">
+                                {{ sale.invoice_number }}
+                            </a>
+                        </td>
+                        <td>{{ sale.customer_name }}</td>
+                        <td><span class="badge bg-light text-dark border text-uppercase">{{ sale.payment_method }}</span></td>
+                        <td>{{ sale.sale_date|date:"d M Y, h:i A" }}</td>
+                        <td class="text-end fw-semibold">₹{{ sale.total_amount|floatformat:2|intcomma }}</td>
+                        <td class="text-center">
+                            <a href="{% url 'sales:sale_pdf' sale.pk %}" class="btn btn-sm btn-outline-primary" title="Download PDF Invoice">
+                                <i class="bi bi-file-earmark-pdf"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state py-4 text-center text-muted">
+            <p class="mb-0">No sales transactions found in this period.</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

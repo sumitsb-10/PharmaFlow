@@ -6,7 +6,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Q, Sum
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse, FileResponse
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+import io
 from django.utils import timezone
 
 from .models import Sale, SaleItem
@@ -188,3 +193,186 @@ def medicine_batches_api(request, medicine_pk):
         })
 
     return JsonResponse({'batches': results})
+
+
+@login_required
+def sale_pdf(request, pk):
+    """Generate a printable PDF invoice for a sale."""
+    sale = get_object_or_404(Sale, pk=pk)
+    items = sale.items.select_related('medicine', 'batch').all()
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        rightMargin=36,
+        leftMargin=36,
+        topMargin=36,
+        bottomMargin=36
+    )
+
+    styles = getSampleStyleSheet()
+    subtitle_style = ParagraphStyle(
+        'InvoiceSubtitle',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=9,
+        leading=13,
+        textColor=colors.HexColor('#4b5563'),
+    )
+    cell_style = ParagraphStyle(
+        'TableCell',
+        parent=styles['Normal'],
+        fontName='Helvetica',
+        fontSize=9,
+        leading=12,
+    )
+    cell_bold_style = ParagraphStyle(
+        'TableCellBold',
+        parent=styles['Normal'],
+        fontName='Helvetica-Bold',
+        fontSize=9,
+        leading=12,
+    )
+
+    story = []
+
+    # Header section: Pharmacy info (left) & Invoice metadata (right)
+    header_data = [
+        [
+            Paragraph("<b>PharmaFlow Pharmacy</b><br/>"
+                      "123 Healthcare Boulevard, Medical Enclave<br/>"
+                      "Phone: +91 98765 43210 | GSTIN: 27AAAAA0000A1Z5", subtitle_style),
+            Paragraph(f"<b>TAX INVOICE</b><br/>"
+                      f"<b>Invoice #:</b> {sale.invoice_number}<br/>"
+                      f"<b>Date:</b> {sale.sale_date.strftime('%d %b %Y, %I:%M %p')}<br/>"
+                      f"<b>Billed by:</b> {sale.created_by.username if sale.created_by else 'Staff'}", subtitle_style)
+        ]
+    ]
+    header_table = Table(header_data, colWidths=[300, 220])
+    header_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(header_table)
+    story.append(Spacer(1, 12))
+
+    # Customer & payment info
+    cust_text = f"<b>Customer Name:</b> {sale.customer_name or 'Walk-in Customer'}"
+    if sale.customer_phone:
+        cust_text += f"<br/><b>Phone:</b> {sale.customer_phone}"
+
+    pay_text = f"<b>Payment Method:</b> {sale.get_payment_method_display().upper()}<br/><b>Status:</b> PAID"
+
+    info_data = [
+        [
+            Paragraph(cust_text, subtitle_style),
+            Paragraph(pay_text, subtitle_style)
+        ]
+    ]
+    info_table = Table(info_data, colWidths=[300, 220])
+    info_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
+        ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+        ('TOPPADDING', (0, 0), (-1, -1), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('LEFTPADDING', (0, 0), (-1, -1), 8),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+    ]))
+    story.append(info_table)
+    story.append(Spacer(1, 16))
+
+    # Items table
+    items_header = [
+        Paragraph("<b>#</b>", cell_bold_style),
+        Paragraph("<b>Item Description</b>", cell_bold_style),
+        Paragraph("<b>Batch</b>", cell_bold_style),
+        Paragraph("<b>Expiry</b>", cell_bold_style),
+        Paragraph("<b>Qty</b>", cell_bold_style),
+        Paragraph("<b>Unit Price (Rs)</b>", cell_bold_style),
+        Paragraph("<b>Amount (Rs)</b>", cell_bold_style),
+    ]
+
+    table_data = [items_header]
+    for idx, item in enumerate(items, 1):
+        desc = f"<b>{item.medicine.name}</b>"
+        if item.medicine.generic_name:
+            desc += f"<br/><font color='#6b7280' size='7'>{item.medicine.generic_name}</font>"
+
+        table_data.append([
+            Paragraph(str(idx), cell_style),
+            Paragraph(desc, cell_style),
+            Paragraph(item.batch.batch_number, cell_style),
+            Paragraph(item.batch.expiry_date.strftime('%m/%Y'), cell_style),
+            Paragraph(str(item.quantity), cell_style),
+            Paragraph(f"{item.unit_price:.2f}", cell_style),
+            Paragraph(f"{item.total_price:.2f}", cell_style),
+        ])
+
+    items_table = Table(table_data, colWidths=[25, 175, 75, 60, 45, 70, 70])
+    items_table.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#f1f5f9')),
+        ('LINEBELOW', (0, 0), (-1, 0), 1, colors.HexColor('#cbd5e1')),
+        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#e2e8f0')),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('ALIGN', (0, 0), (0, -1), 'CENTER'),
+        ('ALIGN', (4, 0), (4, -1), 'CENTER'),
+        ('ALIGN', (5, 0), (-1, -1), 'RIGHT'),
+        ('TOPPADDING', (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    story.append(items_table)
+    story.append(Spacer(1, 14))
+
+    # Summary table
+    totals_data = [
+        [Paragraph("Subtotal:", cell_style), Paragraph(f"Rs. {sale.subtotal:.2f}", cell_bold_style)],
+    ]
+    if sale.tax_percent > 0:
+        totals_data.append([
+            Paragraph(f"Tax/GST ({sale.tax_percent:.1f}%):", cell_style),
+            Paragraph(f"+ Rs. {sale.tax_amount:.2f}", cell_style)
+        ])
+    if sale.discount > 0:
+        totals_data.append([
+            Paragraph("Discount:", cell_style),
+            Paragraph(f"- Rs. {sale.discount:.2f}", cell_style)
+        ])
+    totals_data.append([
+        Paragraph("<b>Total Amount:</b>", cell_bold_style),
+        Paragraph(f"<b>Rs. {sale.total_amount:.2f}</b>", cell_bold_style)
+    ])
+
+    totals_table = Table(totals_data, colWidths=[140, 90])
+    totals_table.setStyle(TableStyle([
+        ('ALIGN', (0, 0), (-1, -1), 'RIGHT'),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('LINEABOVE', (0, -1), (-1, -1), 1, colors.HexColor('#1a56db')),
+        ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#eff6ff')),
+        ('TOPPADDING', (0, 0), (-1, -1), 4),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
+    ]))
+
+    summary_wrapper = Table([[Paragraph("", cell_style), totals_table]], colWidths=[290, 230])
+    summary_wrapper.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('ALIGN', (1, 0), (1, 0), 'RIGHT'),
+    ]))
+    story.append(summary_wrapper)
+
+    if sale.notes:
+        story.append(Spacer(1, 10))
+        story.append(Paragraph(f"<b>Notes:</b> {sale.notes}", subtitle_style))
+
+    story.append(Spacer(1, 20))
+    footer_text = Paragraph(
+        "<font color='#9ca3af' size='8'>Thank you for choosing PharmaFlow! For inquiries, call +91 98765 43210. Computer generated invoice - valid without physical signature.</font>",
+        subtitle_style
+    )
+    story.append(footer_text)
+
+    doc.build(story)
+    buffer.seek(0)
+    return FileResponse(buffer, as_attachment=True, filename=f"Invoice_{sale.invoice_number}.pdf", content_type='application/pdf')
+
