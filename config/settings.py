@@ -165,10 +165,12 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# --- Object storage (Cloudflare R2 / S3-compatible) ---------------------
+# --- Object storage (S3-compatible: Backblaze B2, R2, S3) ----------------
 # When AWS_STORAGE_BUCKET_NAME is set, uploaded prescription images live in a
 # private bucket and are served through short-lived signed URLs. Without it the
 # project falls back to local disk (development).
+# Backblaze B2 is the default recommendation: 10 GB free, no credit card, and
+# private buckets need no payment history.
 USE_S3_MEDIA = bool(os.environ.get('AWS_STORAGE_BUCKET_NAME'))
 
 if USE_S3_MEDIA:
@@ -180,8 +182,11 @@ if USE_S3_MEDIA:
                 'endpoint_url': os.environ.get('AWS_S3_ENDPOINT_URL'),
                 'access_key': os.environ.get('AWS_ACCESS_KEY_ID'),
                 'secret_key': os.environ.get('AWS_SECRET_ACCESS_KEY'),
-                'region_name': os.environ.get('AWS_S3_REGION_NAME', 'auto'),
-                # R2 has no object ACLs; buckets are private by default.
+                # Backblaze B2 requires its bucket region (e.g. us-west-004).
+                # Cloudflare R2 uses 'auto'. Set AWS_S3_REGION_NAME accordingly.
+                'region_name': os.environ.get('AWS_S3_REGION_NAME', 'us-east-1'),
+                # S3-compatible providers such as B2/R2 do not use object ACLs;
+                # the bucket's own access policy controls privacy.
                 'default_acl': None,
                 # Generate time-limited signed URLs for private objects.
                 'querystring_auth': True,

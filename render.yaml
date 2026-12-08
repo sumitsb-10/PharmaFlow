@@ -1,6 +1,6 @@
 # Render Blueprint for PharmaFlow.
 # Database: Neon (set DATABASE_URL in the dashboard).
-# Media: Cloudflare R2 private bucket (signed URLs).
+# Media: Backblaze B2 private bucket (S3-compatible, no credit card).
 services:
   - type: web
     name: pharmaflow
@@ -38,7 +38,8 @@ services:
         sync: false
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
+      # Backblaze B2 bucket region, e.g. us-west-004 (use "auto" for R2).
       - key: AWS_S3_REGION_NAME
-        value: "auto"
+        sync: false
       - key: SEED_DEMO_DATA
         value: "false"

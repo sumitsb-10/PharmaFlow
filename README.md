@@ -86,7 +86,7 @@ trail, and an operational dashboard into one Django application.
 | **Database** | PostgreSQL (Neon) in production; SQLite for local dev |
 | **WSGI server** | Gunicorn |
 | **Static files** | WhiteNoise (`CompressedStaticFilesStorage`) |
-| **Media storage** | Cloudflare R2 (private bucket + signed URLs) via `django-storages` |
+| **Media storage** | Backblaze B2 (private bucket + signed URLs, no card) via `django-storages` |
 | **PDF engine** | ReportLab |
 | **Frontend** | HTML5, CSS3, Bootstrap 5.3, Bootstrap Icons, Chart.js |
 | **Scripting** | Vanilla JavaScript / AJAX |
@@ -99,7 +99,7 @@ trail, and an operational dashboard into one Django application.
 ```
 PharmaFlow/
 ├── config/                    # Project configuration
-│   ├── settings.py            # Env-driven settings, WhiteNoise, R2, Neon
+│   ├── settings.py            # Env-driven settings, WhiteNoise, B2, Neon
 │   ├── urls.py                # Root routing + /health/
 │   ├── views.py               # health probe + 403 handler
 │   └── wsgi.py                # WSGI entrypoint (Gunicorn)
@@ -184,7 +184,11 @@ Open `http://127.0.0.1:8000/`.
 
 ---
 
-## Deployment (free tier: Render + Neon + Cloudflare R2)
+## Deployment (free tier: Render + Neon + Backblaze B2)
+
+**No credit card required.** Render's free web service and Neon's free Postgres
+need no card, and Backblaze B2 gives 10 GB free with a **private bucket that
+needs no payment history**.
 
 ```
 Browser
@@ -192,7 +196,7 @@ Browser
   ▼
 Render free web service  (Gunicorn + WhiteNoise)
   ├── Neon Postgres        (DATABASE_URL, permanent free tier)
-  └── Cloudflare R2        (private bucket, signed URLs for media)
+  └── Backblaze B2         (private bucket, signed URLs for media)
 ```
 
 ### 1. Neon (PostgreSQL)
@@ -200,12 +204,19 @@ Render free web service  (Gunicorn + WhiteNoise)
 2. Copy the **pooled** connection string and append `?sslmode=require`.
 3. Use it as `DATABASE_URL`.
 
-### 2. Cloudflare R2 (private media bucket)
-1. Create an R2 bucket (e.g. `pharmaflow-media`) and keep it **private**.
-2. Create an R2 API token with **Object Read & Write** for that bucket.
-3. Note the endpoint, access key ID, and secret access key.
-4. Prescription images are served through short-lived signed URLs; the bucket
+### 2. Backblaze B2 (private media bucket, no card)
+1. Sign up at <https://www.backblaze.com/cloud-storage> — **no credit card**.
+2. Create a bucket (e.g. `pharmaflow-media`) and keep it **private**.
+   Private buckets require no payment history.
+3. Create an **Application Key** with access to that bucket. Note the
+   **key ID** (access key), **application key** (secret), and the bucket's
+   **region** (e.g. `us-west-004`).
+4. Set `AWS_S3_ENDPOINT_URL=https://s3.<region>.backblazeb2.com`.
+5. Prescription images are served through short-lived signed URLs; the bucket
    is never public.
+
+> The same configuration also works with Cloudflare R2 (`AWS_S3_REGION_NAME=auto`)
+> or AWS S3 if you later add a card.
 
 ### 3. Render
 1. Push this repository to GitHub.
@@ -230,11 +241,11 @@ Render free web service  (Gunicorn + WhiteNoise)
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | recommended | e.g. `https://your-app.onrender.com` |
 | `DATABASE_URL` | yes | Neon connection string (include `?sslmode=require`) |
 | `DB_CONN_MAX_AGE` | no | Persistent DB connection age in seconds (default `0`) |
-| `AWS_STORAGE_BUCKET_NAME` | yes | R2 bucket name (enables object storage) |
-| `AWS_S3_ENDPOINT_URL` | yes | `https://<account>.r2.cloudflarestorage.com` |
-| `AWS_ACCESS_KEY_ID` | yes | R2 access key ID |
-| `AWS_SECRET_ACCESS_KEY` | yes | R2 secret access key |
-| `AWS_S3_REGION_NAME` | no | Defaults to `auto` (correct for R2) |
+| `AWS_STORAGE_BUCKET_NAME` | yes | B2 bucket name (enables object storage) |
+| `AWS_S3_ENDPOINT_URL` | yes | `https://s3.<region>.backblazeb2.com` |
+| `AWS_ACCESS_KEY_ID` | yes | B2 application key ID |
+| `AWS_SECRET_ACCESS_KEY` | yes | B2 application key |
+| `AWS_S3_REGION_NAME` | yes | B2 bucket region, e.g. `us-west-004` (`auto` for R2) |
 | `AWS_QUERYSTRING_EXPIRE` | no | Signed-URL lifetime in seconds (default `3600`) |
 | `DJANGO_SUPERUSER_USERNAME` | yes | Superuser to create on deploy |
 | `DJANGO_SUPERUSER_EMAIL` | no | Superuser email |
@@ -249,7 +260,7 @@ Render free web service  (Gunicorn + WhiteNoise)
 ### 4. Verify
 - `https://<your-app>.onrender.com/health/` → `{"status": "ok"}`
 - Log in, create a sale, download a PDF, upload a prescription, and confirm the
-  image opens through a signed R2 URL.
+  image opens through a signed B2 URL.
 
 > **Free-tier notes:** Render free services sleep after 15 minutes of
 > inactivity (~1 minute cold start) and have 512 MB RAM. Neon free databases
