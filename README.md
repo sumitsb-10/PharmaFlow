@@ -1,4 +1,4 @@
-# Integrated Pharmacy Management and Prescription System (PharmaFlow)
+# PharmaFlow- Integrated Pharmacy Management and Prescription System
 
 A web-based pharmacy management application designed to streamline the daily operations of local medical stores and retail pharmacies by integrating inventory management, point-of-sale (POS) billing, PDF invoice generation, supplier purchase records, role-based access control (RBAC), monthly financial reporting, and digital prescription storage.
 
