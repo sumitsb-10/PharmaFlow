@@ -103,8 +103,36 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Supports DATABASE_URL (e.g. postgresql://user:password@host:port/dbname)
 # Falls back to local SQLite if DATABASE_URL is not set.
 
-DATABASE_URL = os.environ.get('DATABASE_URL')
+DATABASE_URL = (os.environ.get('DATABASE_URL') or '').strip()
+
+# Tolerate common copy/paste mistakes from hosting dashboards: surrounding
+# quotes, a trailing slash-less scheme ("postgresql//..."), or a pasted
+# "DATABASE_URL=" prefix. Anything still malformed fails with a clear message
+# instead of dj-database-url's cryptic "Scheme '://' is unknown".
+DATABASE_URL = DATABASE_URL.strip('"\'').strip()
+if DATABASE_URL.upper().startswith('DATABASE_URL='):
+    DATABASE_URL = DATABASE_URL.split('=', 1)[1].strip().strip('"\'').strip()
+
 if DATABASE_URL:
+    if '://' not in DATABASE_URL and '//' in DATABASE_URL:
+        # "postgresql//user:pass@host/db" -> "postgresql://user:pass@host/db"
+        scheme, rest = DATABASE_URL.split('//', 1)
+        DATABASE_URL = f'{scheme.rstrip(":")}://{rest}'
+
+    _db_scheme = (
+        DATABASE_URL.split('://', 1)[0].lower() if '://' in DATABASE_URL else ''
+    )
+    if _db_scheme not in {'postgres', 'postgresql', 'pgsql', 'postgis', 'sqlite'}:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured(
+            'DATABASE_URL is malformed. Expected a URL such as '
+            "'postgresql://USER:PASSWORD@HOST/DBNAME?sslmode=require', but the "
+            f'value starts with {DATABASE_URL[:20]!r} (scheme {_db_scheme!r}). '
+            'Check the hosting dashboard for surrounding quotes, a pasted '
+            '"DATABASE_URL=" prefix, or a missing "://".'
+        )
+
     # dj-database-url understands postgres:// URLs, query-string options such
     # as ?sslmode=require (needed by Neon), and connection reuse settings.
     DATABASES = {
