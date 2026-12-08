@@ -1,9 +1,11 @@
 from django.core.management.base import BaseCommand
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.utils import timezone
 from datetime import timedelta
 from decimal import Decimal
-import os
+import io
 
 from inventory.models import Category, Medicine, Batch
 from suppliers.models import Supplier, PurchaseOrder, PurchaseItem
@@ -246,40 +248,48 @@ class Command(BaseCommand):
             )
             sale1.calculate_totals()
 
-        # 8. Sample Prescription Record (create a placeholder image if needed)
-        media_rx_dir = os.path.join('media', 'prescriptions', today.strftime('%Y'), today.strftime('%m'))
-        os.makedirs(media_rx_dir, exist_ok=True)
-        sample_img_path = os.path.join(media_rx_dir, 'sample_rx.png')
+        # 8. Sample Prescription Record (storage-aware: local disk or S3/R2)
+        if Prescription.objects.filter(patient_name='Priya Sharma').exists():
+            self.stdout.write('Sample prescription already exists; skipping.')
+        else:
+            try:
+                from PIL import Image, ImageDraw
 
-        # Create a small valid PNG with Pillow
-        try:
-            from PIL import Image, ImageDraw
-            img = Image.new('RGB', (400, 500), color=(255, 255, 255))
-            d = ImageDraw.Draw(img)
-            d.text((20, 20), "PRESCRIPTION", fill=(0, 51, 102))
-            d.text((20, 50), "Dr. Arvind Mehta, M.D. (Medicine)", fill=(50, 50, 50))
-            d.text((20, 80), f"Date: {today.strftime('%d-%m-%Y')}", fill=(50, 50, 50))
-            d.text((20, 110), "Patient: Priya Sharma (Age: 32)", fill=(50, 50, 50))
-            d.line([(20, 140), (380, 140)], fill=(200, 200, 200), width=1)
-            d.text((20, 160), "Rx:", fill=(0, 51, 102))
-            d.text((40, 190), "1. Tab. Amoxicillin 500mg - 1-0-1 x 5 days", fill=(20, 20, 20))
-            d.text((40, 220), "2. Tab. Paracetamol 650mg - SOS", fill=(20, 20, 20))
-            img.save(sample_img_path)
-            rel_img_path = os.path.join('prescriptions', today.strftime('%Y'), today.strftime('%m'), 'sample_rx.png')
+                img = Image.new('RGB', (400, 500), color=(255, 255, 255))
+                d = ImageDraw.Draw(img)
+                d.text((20, 20), "PRESCRIPTION", fill=(0, 51, 102))
+                d.text((20, 50), "Dr. Arvind Mehta, M.D. (Medicine)", fill=(50, 50, 50))
+                d.text((20, 80), f"Date: {today.strftime('%d-%m-%Y')}", fill=(50, 50, 50))
+                d.text((20, 110), "Patient: Priya Sharma (Age: 32)", fill=(50, 50, 50))
+                d.line([(20, 140), (380, 140)], fill=(200, 200, 200), width=1)
+                d.text((20, 160), "Rx:", fill=(0, 51, 102))
+                d.text((40, 190), "1. Tab. Amoxicillin 500mg - 1-0-1 x 5 days", fill=(20, 20, 20))
+                d.text((40, 220), "2. Tab. Paracetamol 650mg - SOS", fill=(20, 20, 20))
 
-            Prescription.objects.get_or_create(
-                patient_name='Priya Sharma',
-                defaults={
-                    'patient_phone': '+91 97654 32100',
-                    'doctor_name': 'Dr. Arvind Mehta, M.D.',
-                    'doctor_phone': '+91 22 2567 8900',
-                    'prescription_date': today,
-                    'image': rel_img_path,
-                    'notes': 'Chest infection follow-up prescription.',
-                    'uploaded_by': admin_user,
-                }
-            )
-        except Exception as e:
-            self.stdout.write(self.style.WARNING(f'Could not create sample prescription image: {e}'))
+                buffer = io.BytesIO()
+                img.save(buffer, format='PNG')
+                image_name = (
+                    f"prescriptions/{today.strftime('%Y')}/"
+                    f"{today.strftime('%m')}/sample_rx.png"
+                )
+                if default_storage.exists(image_name):
+                    stored_name = image_name
+                else:
+                    stored_name = default_storage.save(
+                        image_name, ContentFile(buffer.getvalue())
+                    )
+
+                Prescription.objects.create(
+                    patient_name='Priya Sharma',
+                    patient_phone='+91 97654 32100',
+                    doctor_name='Dr. Arvind Mehta, M.D.',
+                    doctor_phone='+91 22 2567 8900',
+                    prescription_date=today,
+                    image=stored_name,
+                    notes='Chest infection follow-up prescription.',
+                    uploaded_by=admin_user,
+                )
+            except Exception as e:
+                self.stdout.write(self.style.WARNING(f'Could not create sample prescription image: {e}'))
 
         self.stdout.write(self.style.SUCCESS('Successfully seeded realistic pharmacy data!'))

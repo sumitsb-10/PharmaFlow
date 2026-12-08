@@ -5,8 +5,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 
+from config.views import health
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    path('health/', health, name='health'),
 
     # Authentication
     path('login/', auth_views.LoginView.as_view(
@@ -29,5 +32,7 @@ urlpatterns = [
 
 handler403 = 'config.views.handler403'
 
-if settings.DEBUG:
+# Local development serves uploads from disk. In production media lives in
+# object storage (private bucket + signed URLs), so Django never proxies it.
+if settings.DEBUG and not getattr(settings, 'USE_S3_MEDIA', False):
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

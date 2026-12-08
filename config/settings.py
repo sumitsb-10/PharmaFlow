@@ -7,7 +7,8 @@ alongside safe defaults for local development.
 
 import os
 from pathlib import Path
-from urllib.parse import urlparse
+
+import dj_database_url
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -31,6 +32,20 @@ if hosts_env:
 else:
     ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'testserver', '[::1]']
 
+# Render serves the app on *.onrender.com; allow any subdomain so the
+# generated service URL works without extra configuration.
+if '.onrender.com' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('.onrender.com')
+
+# CSRF trusted origins (HTTPS). Django supports wildcard subdomains.
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if origin.strip()
+]
+if 'https://*.onrender.com' not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append('https://*.onrender.com')
+
 
 # Application definition
 
@@ -53,6 +68,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # WhiteNoise serves collected static files in production.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -88,17 +105,14 @@ WSGI_APPLICATION = 'config.wsgi.application'
 
 DATABASE_URL = os.environ.get('DATABASE_URL')
 if DATABASE_URL:
-    parsed_db = urlparse(DATABASE_URL)
-    is_postgres = parsed_db.scheme in ('postgres', 'postgresql', 'psql')
+    # dj-database-url understands postgres:// URLs, query-string options such
+    # as ?sslmode=require (needed by Neon), and connection reuse settings.
     DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.postgresql' if is_postgres else 'django.db.backends.sqlite3',
-            'NAME': parsed_db.path.lstrip('/'),
-            'USER': parsed_db.username or '',
-            'PASSWORD': parsed_db.password or '',
-            'HOST': parsed_db.hostname or '',
-            'PORT': parsed_db.port or (5432 if is_postgres else ''),
-        }
+        'default': dj_database_url.parse(
+            DATABASE_URL,
+            conn_max_age=int(os.environ.get('DB_CONN_MAX_AGE', '0')),
+            conn_health_checks=True,
+        )
     }
 else:
     DATABASES = {
@@ -143,13 +157,54 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Media files (uploaded prescription images, invoices, etc.)
-MEDIA_URL = 'media/'
+MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# --- Object storage (Cloudflare R2 / S3-compatible) ---------------------
+# When AWS_STORAGE_BUCKET_NAME is set, uploaded prescription images live in a
+# private bucket and are served through short-lived signed URLs. Without it the
+# project falls back to local disk (development).
+USE_S3_MEDIA = bool(os.environ.get('AWS_STORAGE_BUCKET_NAME'))
+
+if USE_S3_MEDIA:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+            'OPTIONS': {
+                'bucket_name': os.environ['AWS_STORAGE_BUCKET_NAME'],
+                'endpoint_url': os.environ.get('AWS_S3_ENDPOINT_URL'),
+                'access_key': os.environ.get('AWS_ACCESS_KEY_ID'),
+                'secret_key': os.environ.get('AWS_SECRET_ACCESS_KEY'),
+                'region_name': os.environ.get('AWS_S3_REGION_NAME', 'auto'),
+                # R2 has no object ACLs; buckets are private by default.
+                'default_acl': None,
+                # Generate time-limited signed URLs for private objects.
+                'querystring_auth': True,
+                'querystring_expire': int(
+                    os.environ.get('AWS_QUERYSTRING_EXPIRE', '3600')
+                ),
+                'file_overwrite': False,
+                'signature_version': 's3v4',
+            },
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
+else:
+    STORAGES = {
+        'default': {
+            'BACKEND': 'django.core.files.storage.FileSystemStorage',
+        },
+        'staticfiles': {
+            'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage',
+        },
+    }
 
 
 # Default primary key field type
@@ -167,16 +222,20 @@ SECURE_BROWSER_XSS_FILTER = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = 'DENY'
 
+# Render (and most PaaS proxies) terminate TLS and forward this header.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 if not DEBUG:
-    # Enabled when running in production mode
-    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'False').lower() in ('true', '1')
-    SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', 'False').lower() in ('true', '1')
-    CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', 'False').lower() in ('true', '1')
-    hsts_seconds = int(os.environ.get('DJANGO_HSTS_SECONDS', '0'))
-    if hsts_seconds > 0:
-        SECURE_HSTS_SECONDS = hsts_seconds
-        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-        SECURE_HSTS_PRELOAD = True
+    # Enabled when running in production mode. Render terminates TLS and
+    # forwards X-Forwarded-Proto, so force HTTPS. The health probe is exempt
+    # so the platform's check never receives a redirect.
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'True').lower() in ('true', '1')
+    SECURE_REDIRECT_EXEMPT = [r'^health/$']
+    SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', 'True').lower() in ('true', '1')
+    CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', 'True').lower() in ('true', '1')
+    SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_HSTS_SECONDS', '31536000'))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 
 # Logging configuration for audit and operational diagnostics
