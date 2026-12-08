@@ -57,15 +57,41 @@ class Sale(models.Model):
         super().save(*args, **kwargs)
 
     def calculate_totals(self):
-        """Recalculate subtotal, tax, and total from line items."""
-        self.subtotal = self.items.aggregate(
+        """Recalculate subtotal, tax, and total from line items.
+
+        GST in a pharmacy varies per medicine, so line items carry their own
+        tax percentage. If no item has a tax rate (legacy behaviour), the
+        bill-level ``tax_percent`` is used as a fallback.
+        """
+        from decimal import Decimal
+
+        items = self.items.all()
+        self.subtotal = items.aggregate(
             total=models.Sum('total_price')
-        )['total'] or 0
-        self.tax_amount = (self.subtotal * self.tax_percent / 100).quantize(
-            __import__('decimal').Decimal('0.01')
+        )['total'] or Decimal('0.00')
+
+        item_tax = items.aggregate(
+            total=models.Sum('tax_amount')
+        )['total'] or Decimal('0.00')
+
+        if items.filter(tax_percent__gt=0).exists():
+            self.tax_amount = item_tax.quantize(Decimal('0.01'))
+            if self.subtotal:
+                self.tax_percent = (
+                    item_tax / self.subtotal * 100
+                ).quantize(Decimal('0.01'))
+        else:
+            self.tax_amount = (
+                self.subtotal * self.tax_percent / 100
+            ).quantize(Decimal('0.01'))
+
+        self.total_amount = max(
+            Decimal('0.00'),
+            self.subtotal + self.tax_amount - self.discount,
         )
-        self.total_amount = self.subtotal + self.tax_amount - self.discount
-        self.save(update_fields=['subtotal', 'tax_amount', 'total_amount'])
+        self.save(update_fields=[
+            'subtotal', 'tax_percent', 'tax_amount', 'total_amount'
+        ])
 
 
 class SaleItem(models.Model):
@@ -77,11 +103,23 @@ class SaleItem(models.Model):
     )
     quantity = models.PositiveIntegerField()
     unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    tax_percent = models.DecimalField(
+        max_digits=5, decimal_places=2, default=0,
+        help_text='GST percentage for this line (0, 5, 12, 18 or 28).'
+    )
+    tax_amount = models.DecimalField(
+        max_digits=12, decimal_places=2, default=0, editable=False
+    )
     total_price = models.DecimalField(max_digits=12, decimal_places=2, editable=False)
 
     def __str__(self):
         return f"{self.medicine.name} x {self.quantity}"
 
     def save(self, *args, **kwargs):
+        from decimal import Decimal
+
         self.total_price = self.quantity * self.unit_price
+        self.tax_amount = (
+            self.total_price * self.tax_percent / 100
+        ).quantize(Decimal('0.01'))
         super().save(*args, **kwargs)

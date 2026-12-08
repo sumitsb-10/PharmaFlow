@@ -15,6 +15,8 @@ class PrescriptionForm(forms.ModelForm):
             'prescription_date': forms.DateInput(attrs={
                 'class': 'form-control', 'type': 'date'
             }),
-            'image': forms.ClearableFileInput(attrs={'class': 'form-control'}),
+            'image': forms.ClearableFileInput(attrs={
+                'class': 'form-control', 'accept': 'image/*'
+            }),
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         }

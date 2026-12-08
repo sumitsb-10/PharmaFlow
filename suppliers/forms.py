@@ -1,4 +1,7 @@
 from django import forms
+from django.utils import timezone
+
+from inventory.models import Medicine
 from .models import Supplier, PurchaseOrder, PurchaseItem
 
 
@@ -32,6 +35,10 @@ class PurchaseOrderForm(forms.ModelForm):
             'notes': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['supplier'].queryset = Supplier.objects.filter(is_active=True)
+
 
 class PurchaseItemForm(forms.ModelForm):
     class Meta:
@@ -52,6 +59,18 @@ class PurchaseItemForm(forms.ModelForm):
                 'class': 'form-control', 'step': '0.01'
             }),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['medicine'].queryset = Medicine.objects.filter(is_active=True)
+
+    def clean_expiry_date(self):
+        expiry = self.cleaned_data['expiry_date']
+        if expiry <= timezone.localdate():
+            raise forms.ValidationError(
+                'Cannot receive an already-expired batch into stock.'
+            )
+        return expiry
 
 
 PurchaseItemFormSet = forms.inlineformset_factory(

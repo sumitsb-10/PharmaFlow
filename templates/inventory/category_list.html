@@ -7,9 +7,11 @@
 <a href="{% url 'inventory:medicine_list' %}" class="btn btn-outline-secondary btn-sm me-2">
     <i class="bi bi-arrow-left"></i> Back to Inventory
 </a>
+{% if nav_is_manager or nav_is_pharmacist %}
 <a href="{% url 'inventory:category_create' %}" class="btn btn-primary btn-sm">
     <i class="bi bi-plus-circle"></i> Add Category
 </a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -31,7 +33,7 @@
                         <td class="fw-bold">{{ cat.name }}</td>
                         <td class="text-muted">{{ cat.description|default:"-" }}</td>
                         <td class="text-end">
-                            <span class="badge bg-primary rounded-pill">{{ cat.medicines.count }}</span>
+                            <span class="badge bg-primary rounded-pill">{{ cat.medicine_count }}</span>
                         </td>
                     </tr>
                     {% endfor %}
@@ -42,7 +44,9 @@
                 <i class="bi bi-tags"></i>
                 <h5>No categories found</h5>
                 <p>Create categories like Tablet, Syrup, Injection, Capsule, etc.</p>
+                {% if nav_is_manager or nav_is_pharmacist %}
                 <a href="{% url 'inventory:category_create' %}" class="btn btn-primary btn-sm">Create Category</a>
+                {% endif %}
             </div>
             {% endif %}
         </div>

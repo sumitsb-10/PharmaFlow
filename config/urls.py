@@ -27,5 +27,7 @@ urlpatterns = [
 
 ]
 
+handler403 = 'config.views.handler403'
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

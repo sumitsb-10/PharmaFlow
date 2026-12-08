@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Pharmacy Settings - PharmaFlow{% endblock %}
+{% block page_title %}Pharmacy Settings{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="content-card">
+            <div class="card-header"><i class="bi bi-shop text-primary"></i> Branding &amp; invoice details</div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    These values are used on invoices, receipts and the PDF engine.
+                    Change them once here instead of editing templates.
+                </p>
+                <form method="post" novalidate>
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                    <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label for="{{ form.name.id_for_label }}" class="form-label">Pharmacy name</label>
+                            {{ form.name }}
+                            {% if form.name.errors %}<div class="text-danger small">{{ form.name.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-md-4">
+                            <label for="{{ form.default_tax_percent.id_for_label }}" class="form-label">Default GST %</label>
+                            {{ form.default_tax_percent }}
+                            {% if form.default_tax_percent.errors %}<div class="text-danger small">{{ form.default_tax_percent.errors.0 }}</div>{% endif %}
+                        </div>
+                        <div class="col-12">
+                            <label for="{{ form.address.id_for_label }}" class="form-label">Address</label>
+                            {{ form.address }}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.phone.id_for_label }}" class="form-label">Phone</label>
+                            {{ form.phone }}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.email.id_for_label }}" class="form-label">Email</label>
+                            {{ form.email }}
+                        </div>
+                        <div class="col-md-6">
+                            <label for="{{ form.gstin.id_for_label }}" class="form-label">GSTIN</label>
+                            {{ form.gstin }}
+                        </div>
+                        <div class="col-12">
+                            <label for="{{ form.invoice_footer.id_for_label }}" class="form-label">Invoice footer</label>
+                            {{ form.invoice_footer }}
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-top d-flex justify-content-end">
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Save settings</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="content-card">
+            <div class="card-header"><i class="bi bi-eye text-primary"></i> Invoice preview</div>
+            <div class="card-body">
+                <div class="border rounded p-3 bg-white">
+                    <h6 class="fw-bold mb-1">{{ form.name.value|default:"Pharmacy name" }}</h6>
+                    <div class="small text-muted">{{ form.address.value|default:"Address"|linebreaksbr }}</div>
+                    <div class="small text-muted mt-1">
+                        Phone: {{ form.phone.value|default:"—" }}<br>
+                        GSTIN: {{ form.gstin.value|default:"—" }}
+                    </div>
+                    <hr>
+                    <div class="small text-muted">{{ form.invoice_footer.value|default:"Invoice footer" }}</div>
+                </div>
+            </div>
+        </div>
+        <div class="content-card">
+            <div class="card-header"><i class="bi bi-info-circle text-primary"></i> Notes</div>
+            <div class="card-body small text-muted">
+                <ul class="mb-0 ps-3">
+                    <li>Default GST is pre-filled on new POS lines.</li>
+                    <li>GSTIN appears on every downloaded PDF invoice.</li>
+                    <li>Changing the footer only affects future invoices.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

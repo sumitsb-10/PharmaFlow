@@ -11,12 +11,14 @@
 <a href="{% url 'suppliers:purchase_create' %}" class="btn btn-success btn-sm me-2">
     <i class="bi bi-cart-plus"></i> New Purchase Order
 </a>
+{% if nav_is_manager %}
 <a href="{% url 'suppliers:supplier_edit' supplier.pk %}" class="btn btn-primary btn-sm me-2">
     <i class="bi bi-pencil"></i> Edit
 </a>
 <a href="{% url 'suppliers:supplier_delete' supplier.pk %}" class="btn btn-outline-danger btn-sm">
-    <i class="bi bi-trash"></i> Delete
+    <i class="bi bi-archive"></i> Deactivate
 </a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
@@ -98,7 +100,7 @@
                             <td class="fw-bold"><a href="{% url 'suppliers:purchase_detail' po.pk %}">PO-{{ po.pk }}</a></td>
                             <td>{{ po.order_date|date:"d M Y" }}</td>
                             <td>{{ po.invoice_reference|default:"-" }}</td>
-                            <td class="fw-semibold">₹{{ po.total_amount|floatformat:2|intcomma }}</td>
+                            <td class="fw-semibold">₹{{ po.computed_total|default:0|floatformat:2|intcomma }}</td>
                             <td>
                                 {% if po.status == 'received' %}
                                 <span class="badge bg-success">Received</span>

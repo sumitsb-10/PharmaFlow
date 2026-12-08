@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ title }} - PharmaFlow{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'dashboard:staff_list' %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Back to staff
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="form-card mx-auto">
+            <h4 class="mb-4">{{ title }}</h4>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="{{ form.username.id_for_label }}" class="form-label">Username *</label>
+                        {{ form.username }}
+                        {% if form.username.errors %}<div class="text-danger small">{{ form.username.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.email.id_for_label }}" class="form-label">Email</label>
+                        {{ form.email }}
+                        {% if form.email.errors %}<div class="text-danger small">{{ form.email.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.first_name.id_for_label }}" class="form-label">First name</label>
+                        {{ form.first_name }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.last_name.id_for_label }}" class="form-label">Last name</label>
+                        {{ form.last_name }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.role.id_for_label }}" class="form-label">Role *</label>
+                        {{ form.role }}
+                        {% if form.role.errors %}<div class="text-danger small">{{ form.role.errors.0 }}</div>{% endif %}
+                    </div>
+                    {% if not is_create %}
+                    <div class="col-md-6 d-flex align-items-end">
+                        <div class="form-check form-switch">
+                            {{ form.is_active }}
+                            <label class="form-check-label ms-2" for="{{ form.is_active.id_for_label }}">Account active</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="{{ form.new_password.id_for_label }}" class="form-label">{{ form.new_password.label }}</label>
+                        {{ form.new_password }}
+                        {% if form.new_password.errors %}<div class="text-danger small">{{ form.new_password.errors.0 }}</div>{% endif %}
+                    </div>
+                    {% else %}
+                    <div class="col-md-6">
+                        <label for="{{ form.password1.id_for_label }}" class="form-label">Password *</label>
+                        {{ form.password1 }}
+                        {% if form.password1.errors %}<div class="text-danger small">{{ form.password1.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.password2.id_for_label }}" class="form-label">Confirm password *</label>
+                        {{ form.password2 }}
+                        {% if form.password2.errors %}<div class="text-danger small">{{ form.password2.errors.0 }}</div>{% endif %}
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="alert alert-light border mt-4 small mb-0">
+                    <strong>Role permissions:</strong>
+                    <ul class="mb-0 ps-3">
+                        <li><strong>Manager</strong> — everything, including reports, staff, settings and audit log.</li>
+                        <li><strong>Pharmacist</strong> — inventory, batches, prescriptions, suppliers, sales.</li>
+                        <li><strong>Cashier</strong> — billing and receipts only (shelf prices are locked).</li>
+                    </ul>
+                </div>
+                <div class="mt-4 pt-3 border-top d-flex gap-2 justify-content-end">
+                    <a href="{% url 'dashboard:staff_list' %}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-save"></i> Save account</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

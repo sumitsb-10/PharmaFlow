@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+
+{% block title %}Audit Log - PharmaFlow{% endblock %}
+{% block page_title %}Audit Log{% endblock %}
+
+{% block content %}
+<div class="search-bar">
+    <form method="get" class="row g-3">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" value="{{ query }}" class="form-control"
+                       placeholder="Search by user, record or detail...">
+            </div>
+        </div>
+        <div class="col-md-3">
+            <select name="action" class="form-select">
+                <option value="">All actions</option>
+                {% for value, label in action_choices %}
+                <option value="{{ value }}" {% if action_filter == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">Filter</button>
+            {% if query or action_filter %}<a href="{% url 'dashboard:audit_list' %}" class="btn btn-outline-secondary">Reset</a>{% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="table-container">
+    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <span class="fw-semibold"><i class="bi bi-clock-history text-primary"></i> Recorded activity</span>
+        <span class="badge bg-light text-dark border">{{ total_logs }} entries</span>
+    </div>
+    {% if logs %}
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>When</th>
+                <th>User</th>
+                <th>Action</th>
+                <th>Record</th>
+                <th>Details</th>
+                <th>IP</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td><small class="text-muted">{{ log.created_at|date:"d M Y, H:i" }}</small></td>
+                <td>
+                    {% if log.user %}
+                    <span class="fw-semibold">{{ log.user.username }}</span>
+                    {% else %}<span class="text-muted">system</span>{% endif %}
+                </td>
+                <td>
+                    <span class="badge
+                        {% if log.action == 'delete' or log.action == 'archive' %}bg-danger
+                        {% elif log.action == 'create' or log.action == 'sale' or log.action == 'receive' %}bg-success
+                        {% elif log.action == 'stock' %}bg-warning text-dark
+                        {% else %}bg-secondary{% endif %}">
+                        {{ log.get_action_display }}
+                    </span>
+                </td>
+                <td>
+                    <span class="fw-semibold">{{ log.model_name }}</span>
+                    {% if log.object_repr %}<br><small class="text-muted">{{ log.object_repr|truncatechars:50 }}</small>{% endif %}
+                </td>
+                <td><small class="text-muted">{{ log.details|default:"—"|truncatechars:80 }}</small></td>
+                <td><small class="text-muted">{{ log.ip_address|default:"—" }}</small></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-clock-history"></i>
+        <h5>No audit entries</h5>
+        <p>Sensitive actions such as stock changes, price edits and staff changes appear here.</p>
+    </div>
+    {% endif %}
+    {% include 'includes/pagination.html' %}
+</div>
+{% endblock %}

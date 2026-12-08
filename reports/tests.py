@@ -10,12 +10,16 @@ import io
 from reports.models import MonthlyReport
 from inventory.models import Medicine, Batch
 from sales.models import Sale, SaleItem
+from django.contrib.auth.models import Group
+from dashboard.permissions import ROLE_MANAGER
 
 
 class ReportsAppTests(TestCase):
     def setUp(self):
+        call_command('setup_roles')
         User = get_user_model()
         self.user = User.objects.create_user(username='manager', password='password123')
+        self.user.groups.add(Group.objects.get(name=ROLE_MANAGER))
         self.today = timezone.now().date()
         self.year = self.today.year
         self.month = self.today.month

@@ -5,106 +5,173 @@
 {% block page_title %}Inventory Management{% endblock %}
 
 {% block top_actions %}
+{% if nav_is_manager or nav_is_pharmacist %}
+<a href="{% url 'inventory:alerts' %}" class="btn btn-outline-warning btn-sm me-2">
+    <i class="bi bi-bell"></i> Alerts
+</a>
+{% endif %}
 <a href="{% url 'inventory:category_list' %}" class="btn btn-outline-secondary btn-sm me-2">
     <i class="bi bi-tag"></i> Categories
 </a>
+{% if nav_is_manager or nav_is_pharmacist %}
 <a href="{% url 'inventory:medicine_create' %}" class="btn btn-primary btn-sm">
     <i class="bi bi-plus-circle"></i> Add Medicine
 </a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
-<!-- Search & Filter Card -->
 <div class="search-bar">
-    <form method="get" class="row g-3 align-items-center">
-        <div class="col-md-5">
+    <form method="get" class="row g-2 align-items-end">
+        {% if show_archived %}<input type="hidden" name="archived" value="1">{% endif %}
+        <div class="col-lg-4 col-md-6">
+            <label class="form-label small mb-1">Search</label>
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by name, generic name, or manufacturer...">
+                <input type="text" name="q" value="{{ query }}" class="form-control"
+                       placeholder="Name, generic name or manufacturer...">
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col-lg-2 col-md-3">
+            <label class="form-label small mb-1">Category</label>
             <select name="category" class="form-select">
-                <option value="">All Categories</option>
+                <option value="">All</option>
                 {% for cat in categories %}
                 <option value="{{ cat.id }}" {% if selected_category == cat.id|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
                 {% endfor %}
             </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-lg-2 col-md-3">
+            <label class="form-label small mb-1">Stock</label>
             <select name="stock" class="form-select">
-                <option value="">All Stock</option>
-                <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low Stock</option>
-                <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+                <option value="">All</option>
+                <option value="low" {% if stock_filter == 'low' %}selected{% endif %}>Low stock</option>
+                <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of stock</option>
             </select>
         </div>
-        <div class="col-md-2 d-flex gap-2">
-            <button type="submit" class="btn btn-primary w-100">Filter</button>
-            {% if query or selected_category or stock_filter %}
+        <div class="col-lg-2 col-md-3">
+            <label class="form-label small mb-1">Expiry</label>
+            <select name="expiry" class="form-select">
+                <option value="">Any</option>
+                <option value="expired" {% if expiry_filter == 'expired' %}selected{% endif %}>Expired</option>
+                <option value="30" {% if expiry_filter == '30' %}selected{% endif %}>≤ 30 days</option>
+                <option value="60" {% if expiry_filter == '60' %}selected{% endif %}>≤ 60 days</option>
+                <option value="90" {% if expiry_filter == '90' %}selected{% endif %}>≤ 90 days</option>
+            </select>
+        </div>
+        <div class="col-lg-2 col-md-3">
+            <label class="form-label small mb-1">Sort by</label>
+            <select name="sort" class="form-select">
+                <option value="name" {% if sort == 'name' %}selected{% endif %}>Name (A–Z)</option>
+                <option value="stock_asc" {% if sort == 'stock_asc' %}selected{% endif %}>Stock (low → high)</option>
+                <option value="stock_desc" {% if sort == 'stock_desc' %}selected{% endif %}>Stock (high → low)</option>
+                <option value="expiry" {% if sort == 'expiry' %}selected{% endif %}>Expiry (soonest)</option>
+                <option value="category" {% if sort == 'category' %}selected{% endif %}>Category</option>
+            </select>
+        </div>
+        <div class="col-12 d-flex gap-2 justify-content-end">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-funnel"></i> Apply</button>
+            {% if query or selected_category or stock_filter or expiry_filter %}
             <a href="{% url 'inventory:medicine_list' %}" class="btn btn-outline-secondary">Reset</a>
             {% endif %}
         </div>
     </form>
 </div>
 
-<!-- Medicine List Table -->
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div class="text-muted small">
+        {{ total_count }} medicine{{ total_count|pluralize }}
+        {% if show_archived %}<span class="badge bg-secondary ms-1">Archived</span>{% endif %}
+    </div>
+    {% if nav_is_manager %}
+        {% if show_archived %}
+        <a href="{% url 'inventory:medicine_list' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Back to active
+        </a>
+        {% else %}
+        <a href="{% url 'inventory:medicine_list' %}?archived=1" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-archive"></i> View archived
+        </a>
+        {% endif %}
+    {% endif %}
+</div>
+
 <div class="table-container">
     {% if medicines %}
     <table class="table table-hover align-middle">
         <thead>
             <tr>
-                <th>Medicine Name</th>
-                <th>Generic Name</th>
+                <th>Medicine</th>
                 <th>Category</th>
-                <th>Manufacturer</th>
                 <th>Stock</th>
-                <th>Rx Required</th>
+                <th>Next expiry</th>
+                <th>Rx</th>
                 <th class="text-end">Actions</th>
             </tr>
         </thead>
         <tbody>
-            {% for item in medicines %}
+            {% for med in medicines %}
             <tr>
                 <td>
-                    <a href="{% url 'inventory:medicine_detail' item.medicine.pk %}" class="fw-bold text-decoration-none">
-                        {{ item.medicine.name }}
+                    <a href="{% url 'inventory:medicine_detail' med.pk %}" class="fw-bold text-decoration-none">
+                        {{ med.name }}
                     </a>
-                </td>
-                <td class="text-muted">{{ item.medicine.generic_name|default:"-" }}</td>
-                <td>
-                    {% if item.medicine.category %}
-                    <span class="badge bg-secondary">{{ item.medicine.category.name }}</span>
-                    {% else %}
-                    <span class="text-muted">-</span>
-                    {% endif %}
-                </td>
-                <td>{{ item.medicine.manufacturer|default:"-" }}</td>
-                <td>
-                    {% if item.total_stock == 0 %}
-                    <span class="badge badge-expired">Out of Stock (0)</span>
-                    {% elif item.is_low_stock %}
-                    <span class="badge badge-stock-low">Low Stock ({{ item.total_stock }})</span>
-                    {% else %}
-                    <span class="badge badge-stock-ok">{{ item.total_stock }} Units</span>
-                    {% endif %}
+                    <div class="small text-muted">
+                        {{ med.generic_name|default:"—" }}{% if med.manufacturer %} · {{ med.manufacturer }}{% endif %}
+                    </div>
                 </td>
                 <td>
-                    {% if item.medicine.requires_prescription %}
-                    <span class="badge bg-danger">Rx Required</span>
+                    {% if med.category %}
+                    <span class="badge bg-secondary">{{ med.category.name }}</span>
+                    {% else %}<span class="text-muted">—</span>{% endif %}
+                </td>
+                <td>
+                    {% if med.active_stock == 0 %}
+                    <span class="badge badge-expired">Out of stock</span>
+                    {% elif med.active_stock <= med.reorder_level %}
+                    <span class="badge badge-stock-low">{{ med.active_stock }} units · low</span>
                     {% else %}
-                    <span class="badge bg-light text-dark">OTC</span>
+                    <span class="badge badge-stock-ok">{{ med.active_stock }} units</span>
                     {% endif %}
                 </td>
-                <td class="text-end">
-                    <a href="{% url 'inventory:batch_create' item.medicine.pk %}" class="btn btn-sm btn-outline-success" title="Add Batch">
-                        <i class="bi bi-box-seam"></i> +Batch
+                <td>
+                    {% if med.next_expiry %}
+                        <span class="small">{{ med.next_expiry|date:"d M Y" }}</span>
+                    {% else %}
+                    <span class="text-muted small">No valid batch</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if med.requires_prescription %}
+                    <span class="badge bg-danger">Rx</span>
+                    {% else %}<span class="badge bg-light text-dark">OTC</span>{% endif %}
+                </td>
+                <td class="text-end text-nowrap">
+                    <a href="{% url 'inventory:medicine_detail' med.pk %}" class="btn btn-sm btn-outline-secondary" title="View details">
+                        <i class="bi bi-eye"></i>
                     </a>
-                    <a href="{% url 'inventory:medicine_edit' item.medicine.pk %}" class="btn btn-sm btn-outline-primary" title="Edit">
-                        <i class="bi bi-pencil"></i>
-                    </a>
-                    <a href="{% url 'inventory:medicine_delete' item.medicine.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
-                        <i class="bi bi-trash"></i>
-                    </a>
+                    {% if show_archived %}
+                    <form method="post" action="{% url 'inventory:medicine_restore' med.pk %}" class="d-inline">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-success" title="Restore">
+                            <i class="bi bi-arrow-counterclockwise"></i> Restore
+                        </button>
+                    </form>
+                    {% else %}
+                        {% if nav_is_manager or nav_is_pharmacist %}
+                        <a href="{% url 'inventory:batch_create' med.pk %}" class="btn btn-sm btn-outline-success" title="Add batch">
+                            <i class="bi bi-box-seam"></i> +Batch
+                        </a>
+                        <a href="{% url 'inventory:medicine_edit' med.pk %}" class="btn btn-sm btn-outline-primary" title="Edit">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        {% endif %}
+                        {% if nav_is_manager %}
+                        <a href="{% url 'inventory:medicine_delete' med.pk %}" class="btn btn-sm btn-outline-danger" title="Archive">
+                            <i class="bi bi-archive"></i>
+                        </a>
+                        {% endif %}
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}
@@ -114,9 +181,12 @@
     <div class="empty-state">
         <i class="bi bi-capsule"></i>
         <h5>No medicines found</h5>
-        <p>Try refining your search terms or add a new medicine to inventory.</p>
+        <p>Try a different search, or add a new medicine to inventory.</p>
+        {% if nav_is_manager or nav_is_pharmacist %}
         <a href="{% url 'inventory:medicine_create' %}" class="btn btn-primary mt-2">Add New Medicine</a>
+        {% endif %}
     </div>
     {% endif %}
+    {% include 'includes/pagination.html' %}
 </div>
 {% endblock %}

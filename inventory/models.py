@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.urls import reverse
 
@@ -29,6 +30,10 @@ class Medicine(models.Model):
     reorder_level = models.PositiveIntegerField(
         default=10,
         help_text='Minimum stock level before a low-stock alert is triggered.'
+    )
+    is_active = models.BooleanField(
+        default=True,
+        help_text='Inactive medicines are archived and hidden from normal lists.'
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -89,3 +94,63 @@ class Batch(models.Model):
             not self.is_expired
             and self.expiry_date <= (timezone.now().date() + timedelta(days=90))
         )
+
+    @property
+    def stock_cost_value(self):
+        return self.quantity * self.purchase_price
+
+    @property
+    def stock_retail_value(self):
+        return self.quantity * self.selling_price
+
+
+class StockAdjustment(models.Model):
+    """Auditable correction to a batch's physical stock.
+
+    Used for expired/damaged write-offs, customer returns, stock-count
+    corrections and shrinkage. `quantity_delta` is signed: positive adds
+    stock, negative removes it.
+    """
+
+    REASON_EXPIRED = 'expired'
+    REASON_DAMAGED = 'damaged'
+    REASON_RETURN = 'return'
+    REASON_COUNT = 'count'
+    REASON_LOSS = 'loss'
+    REASON_OTHER = 'other'
+
+    REASON_CHOICES = [
+        (REASON_EXPIRED, 'Expired stock write-off'),
+        (REASON_DAMAGED, 'Damaged / breakage'),
+        (REASON_RETURN, 'Customer return'),
+        (REASON_COUNT, 'Stock count correction'),
+        (REASON_LOSS, 'Loss / theft'),
+        (REASON_OTHER, 'Other'),
+    ]
+
+    batch = models.ForeignKey(
+        Batch, on_delete=models.CASCADE, related_name='adjustments'
+    )
+    quantity_delta = models.IntegerField(
+        help_text='Positive adds stock, negative removes stock.'
+    )
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    notes = models.TextField(blank=True)
+    adjusted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = 'Stock adjustment'
+        verbose_name_plural = 'Stock adjustments'
+
+    def __str__(self):
+        sign = '+' if self.quantity_delta >= 0 else ''
+        return f"{self.batch.medicine.name} ({self.batch.batch_number}) {sign}{self.quantity_delta}"
+
+    @property
+    def medicine(self):
+        return self.batch.medicine

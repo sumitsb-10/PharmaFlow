@@ -10,57 +10,61 @@
 {% endblock %}
 
 {% block content %}
-<form method="post" id="billing-form">
+<form method="post" id="billing-form" autocomplete="off">
     {% csrf_token %}
+    <input type="hidden" name="tax_percent" value="0">
 
     <div class="row g-4">
         <!-- Billing Items Section -->
-        <div class="col-lg-8">
+        <div class="col-xl-8">
             <!-- Product Search & Add Bar -->
             <div class="content-card mb-4">
-                <div class="card-header bg-primary text-white">
-                    <i class="bi bi-search"></i> Search & Add Medicine to Bill
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-search"></i> Scan or search medicine</span>
+                    <span class="small opacity-75 d-none d-md-inline">
+                        <kbd>F2</kbd> focus · <kbd>Enter</kbd> add first result · <kbd>F9</kbd> complete
+                    </span>
                 </div>
                 <div class="card-body">
-                    <div class="position-relative">
-                        <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-capsule"></i></span>
-                            <input type="text" id="medicine-search-input" class="form-control form-control-lg"
-                                   placeholder="Type medicine name or generic name (min 2 characters)..." autocomplete="off">
+                    <div class="pos-search-wrap">
+                        <div class="input-group input-group-lg">
+                            <span class="input-group-text"><i class="bi bi-upc-scan"></i></span>
+                            <input type="text" id="medicine-search-input" class="form-control"
+                                   placeholder="Scan barcode or type name / generic name (min 2 chars)..."
+                                   autocomplete="off" aria-label="Search medicine">
                             <button type="button" class="btn btn-outline-secondary" id="clear-search">Clear</button>
                         </div>
-                        <!-- Search Suggestions Dropdown -->
-                        <div id="search-suggestions" class="list-group position-absolute w-100 shadow mt-1"
-                             style="display: none; z-index: 1050; max-height: 260px; overflow-y: auto;">
-                        </div>
+                        <div id="search-suggestions" class="list-group"></div>
                     </div>
+                    <div id="search-feedback" class="small text-muted mt-2" role="status" aria-live="polite"></div>
                 </div>
             </div>
 
             <!-- Bill Items Table -->
             <div class="content-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <span><i class="bi bi-cart3 text-primary"></i> Invoice Line Items</span>
-                    <span id="items-count" class="badge bg-primary">0 Items</span>
+                    <span><i class="bi bi-cart3 text-primary"></i> Invoice line items</span>
+                    <span id="items-count" class="badge bg-primary">0 items</span>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0" id="bill-table">
+                        <table class="table table-hover align-middle mb-0 pos-table" id="bill-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th style="width: 30%;">Medicine</th>
-                                    <th style="width: 25%;">Batch</th>
-                                    <th style="width: 15%;">Unit Price (₹)</th>
-                                    <th style="width: 12%;">Qty</th>
-                                    <th style="width: 13%;">Total (₹)</th>
-                                    <th style="width: 5%;"></th>
+                                    <th style="min-width: 180px;">Medicine</th>
+                                    <th style="min-width: 150px;">Batch</th>
+                                    <th style="min-width: 90px;">Price (₹)</th>
+                                    <th style="min-width: 70px;">Qty</th>
+                                    <th style="min-width: 80px;">GST %</th>
+                                    <th style="min-width: 90px;" class="text-end">Total</th>
+                                    <th style="width: 44px;"></th>
                                 </tr>
                             </thead>
                             <tbody id="bill-items-body">
                                 <tr id="empty-row">
-                                    <td colspan="6" class="text-center text-muted py-4">
+                                    <td colspan="7" class="text-center text-muted py-5">
                                         <i class="bi bi-cart-x fs-2 d-block mb-2 text-secondary opacity-50"></i>
-                                        No medicines added yet. Use the search bar above to add products.
+                                        No medicines added yet. Scan a barcode or search above.
                                     </td>
                                 </tr>
                             </tbody>
@@ -68,78 +72,109 @@
                     </div>
                 </div>
             </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-3">
+                <a href="{% url 'prescriptions:prescription_upload' %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-upload"></i> Upload new prescription
+                </a>
+                <button type="button" id="clear-bill" class="btn btn-sm btn-outline-danger">
+                    <i class="bi bi-x-circle"></i> Clear bill
+                </button>
+            </div>
         </div>
 
         <!-- Checkout / Summary Panel -->
-        <div class="col-lg-4">
-            <div class="content-card">
-                <div class="card-header">
-                    <i class="bi bi-person text-primary"></i> Customer Information
+        <div class="col-xl-4">
+            <div class="pos-sticky">
+                <div class="content-card">
+                    <div class="card-header"><i class="bi bi-person text-primary"></i> Customer</div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Customer name</label>
+                            <input type="text" name="customer_name" class="form-control"
+                                   value="{{ form_data.customer_name|default:'Walk-in Customer' }}" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Phone number</label>
+                            <input type="text" name="customer_phone" class="form-control"
+                                   value="{{ form_data.customer_phone|default:'' }}" placeholder="Mobile number">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Payment method</label>
+                            <select name="payment_method" id="payment-method" class="form-select">
+                                <option value="cash" {% if form_data.payment_method == 'cash' or not form_data.payment_method %}selected{% endif %}>Cash</option>
+                                <option value="upi" {% if form_data.payment_method == 'upi' %}selected{% endif %}>UPI / QR code</option>
+                                <option value="card" {% if form_data.payment_method == 'card' %}selected{% endif %}>Card (debit/credit)</option>
+                                <option value="credit" {% if form_data.payment_method == 'credit' %}selected{% endif %}>Store credit</option>
+                            </select>
+                        </div>
+                        <div class="mb-0">
+                            <label class="form-label small fw-bold">Linked prescription (optional)</label>
+                            <select name="prescription_id" class="form-select">
+                                <option value="">— None —</option>
+                                {% for rx in prescriptions %}
+                                <option value="{{ rx.pk }}" {% if form_data.prescription_id == rx.pk|stringformat:"s" %}selected{% endif %}>
+                                    Rx-{{ rx.pk }} · {{ rx.patient_name }} · {{ rx.prescription_date|date:"d M Y" }}
+                                </option>
+                                {% endfor %}
+                            </select>
+                            <div class="form-text">Prescription-only medicines should be linked here.</div>
+                        </div>
+                    </div>
                 </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Customer Name</label>
-                        <input type="text" name="customer_name" class="form-control" value="Walk-in Customer" required>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Phone Number</label>
-                        <input type="text" name="customer_phone" class="form-control" placeholder="Mobile number">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">Payment Method</label>
-                        <select name="payment_method" class="form-select">
-                            <option value="cash" selected>Cash</option>
-                            <option value="upi">UPI / QR Code</option>
-                            <option value="card">Card (Debit/Credit)</option>
-                            <option value="credit">Store Credit</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Totals & Checkout -->
-            <div class="content-card">
-                <div class="card-header">
-                    <i class="bi bi-calculator text-primary"></i> Payment Calculation
-                </div>
-                <div class="card-body">
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted">Subtotal:</span>
-                        <span class="fw-bold" id="display-subtotal">₹0.00</span>
+                <!-- Totals & Checkout -->
+                <div class="content-card">
+                    <div class="card-header"><i class="bi bi-calculator text-primary"></i> Payment</div>
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">Subtotal</span>
+                            <span class="fw-semibold pos-total" id="display-subtotal">₹0.00</span>
+                        </div>
+                        <div class="d-flex justify-content-between mb-2">
+                            <span class="text-muted">GST / tax</span>
+                            <span class="pos-total" id="display-tax">+₹0.00</span>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small">Discount (₹)</label>
+                            <input type="number" step="1" min="0" name="discount" id="discount-amount"
+                                   class="form-control form-control-sm" value="{{ form_data.discount|default:'0' }}">
+                        </div>
+
+                        <hr>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="fs-5 fw-bold">Total payable</span>
+                            <span class="fs-4 fw-bold text-success pos-total" id="display-grand-total">₹0.00</span>
+                        </div>
+
+                        <div class="mb-2">
+                            <label class="form-label small">Cash received (₹)</label>
+                            <input type="number" step="1" min="0" id="cash-received"
+                                   class="form-control form-control-lg" placeholder="0">
+                        </div>
+                        <div class="change-due mb-3" id="change-box">
+                            <div class="d-flex justify-content-between">
+                                <span class="text-muted small">Change to return</span>
+                                <span class="fw-bold pos-total" id="display-change">₹0.00</span>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small">Notes</label>
+                            <textarea name="notes" rows="2" class="form-control form-control-sm"
+                                      placeholder="Optional notes...">{{ form_data.notes|default:'' }}</textarea>
+                        </div>
+
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="print_after" value="1" id="print-after" checked>
+                            <label class="form-check-label small" for="print-after">Open print view after saving</label>
+                        </div>
+
+                        <button type="submit" id="submit-bill-btn" class="btn btn-success btn-lg w-100" disabled>
+                            <i class="bi bi-check-circle"></i> Complete sale
+                        </button>
                     </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small">Tax / GST (%)</label>
-                        <input type="number" step="0.5" min="0" max="28" name="tax_percent" id="tax-percent"
-                               class="form-control form-control-sm" value="0">
-                    </div>
-
-                    <div class="d-flex justify-content-between mb-2">
-                        <span class="text-muted">Tax Amount:</span>
-                        <span id="display-tax">+₹0.00</span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small">Discount (₹)</label>
-                        <input type="number" step="1" min="0" name="discount" id="discount-amount"
-                               class="form-control form-control-sm" value="0">
-                    </div>
-
-                    <hr>
-
-                    <div class="d-flex justify-content-between align-items-center mb-4">
-                        <span class="fs-5 fw-bold">Total Payable:</span>
-                        <span class="fs-4 fw-bold text-success" id="display-grand-total">₹0.00</span>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small">Notes / Prescription ID</label>
-                        <textarea name="notes" rows="2" class="form-control form-control-sm" placeholder="Optional notes..."></textarea>
-                    </div>
-
-                    <button type="submit" id="submit-bill-btn" class="btn btn-success btn-lg w-100" disabled>
-                        <i class="bi bi-check-circle"></i> Complete & Print Invoice
-                    </button>
                 </div>
             </div>
         </div>
@@ -148,213 +183,367 @@
 {% endblock %}
 
 {% block extra_js %}
+{{ repost_items|json_script:"repost-items" }}
 <script>
-let itemIndex = 0;
-let rowCount = 0;
+(function () {
+    'use strict';
 
-const searchInput = document.getElementById('medicine-search-input');
-const suggestionsBox = document.getElementById('search-suggestions');
-const clearSearchBtn = document.getElementById('clear-search');
-const billItemsBody = document.getElementById('bill-items-body');
-const emptyRow = document.getElementById('empty-row');
-const itemsCountBadge = document.getElementById('items-count');
-const submitBtn = document.getElementById('submit-bill-btn');
+    const CAN_EDIT_PRICE = {{ can_edit_price|yesno:"true,false" }};
+    const DEFAULT_TAX = parseFloat("{{ pharmacy.default_tax_percent|default:0 }}") || 0;
 
-const taxPercentInput = document.getElementById('tax-percent');
-const discountInput = document.getElementById('discount-amount');
-const displaySubtotal = document.getElementById('display-subtotal');
-const displayTax = document.getElementById('display-tax');
-const displayGrandTotal = document.getElementById('display-grand-total');
+    const searchInput = document.getElementById('medicine-search-input');
+    const suggestionsBox = document.getElementById('search-suggestions');
+    const searchFeedback = document.getElementById('search-feedback');
+    const clearSearchBtn = document.getElementById('clear-search');
+    const clearBillBtn = document.getElementById('clear-bill');
+    const billItemsBody = document.getElementById('bill-items-body');
+    const emptyRow = document.getElementById('empty-row');
+    const itemsCountBadge = document.getElementById('items-count');
+    const submitBtn = document.getElementById('submit-bill-btn');
+    const form = document.getElementById('billing-form');
 
-// Search medicines via AJAX
-let debounceTimer;
-searchInput.addEventListener('input', function() {
-    clearTimeout(debounceTimer);
-    const query = this.value.trim();
-    if (query.length < 2) {
-        suggestionsBox.style.display = 'none';
-        return;
+    const discountInput = document.getElementById('discount-amount');
+    const cashReceivedInput = document.getElementById('cash-received');
+    const displaySubtotal = document.getElementById('display-subtotal');
+    const displayTax = document.getElementById('display-tax');
+    const displayGrandTotal = document.getElementById('display-grand-total');
+    const displayChange = document.getElementById('display-change');
+    const paymentMethod = document.getElementById('payment-method');
+
+    let itemIndex = 0;
+    let rowCount = 0;
+    let searchController = null;
+    let debounceTimer = null;
+
+    function money(value) {
+        return '₹' + Number(value || 0).toFixed(2);
     }
 
-    debounceTimer = setTimeout(() => {
-        fetch(`{% url 'sales:medicine_search_api' %}?q=${encodeURIComponent(query)}`)
-            .then(res => res.json())
-            .then(data => {
-                suggestionsBox.innerHTML = '';
-                if (data.results && data.results.length > 0) {
-                    data.results.forEach(med => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
-                        btn.innerHTML = `
-                            <div>
-                                <strong>${med.name}</strong>
-                                ${med.generic_name ? `<small class="text-muted d-block">${med.generic_name}</small>` : ''}
-                            </div>
-                            <div>
-                                ${med.total_stock > 0
-                                    ? `<span class="badge bg-success">${med.total_stock} in stock</span>`
-                                    : `<span class="badge bg-danger">Out of stock</span>`
-                                }
-                            </div>
-                        `;
-                        btn.onclick = () => selectMedicine(med);
-                        suggestionsBox.appendChild(btn);
-                    });
-                    suggestionsBox.style.display = 'block';
-                } else {
-                    suggestionsBox.innerHTML = '<div class="list-group-item text-muted">No medicines found</div>';
-                    suggestionsBox.style.display = 'block';
-                }
+    function escapeHtml(value) {
+        return String(value == null ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    }
+
+    function showFeedback(message, isError) {
+        searchFeedback.textContent = message || '';
+        searchFeedback.className = 'small mt-2 ' + (isError ? 'text-danger' : 'text-muted');
+    }
+
+    // ---------- Search ----------
+    searchInput.addEventListener('input', function () {
+        const query = this.value.trim();
+        if (debounceTimer) clearTimeout(debounceTimer);
+        if (query.length < 2) {
+            suggestionsBox.style.display = 'none';
+            showFeedback('');
+            return;
+        }
+        debounceTimer = setTimeout(function () { runSearch(query); }, 180);
+    });
+
+    async function runSearch(query) {
+        if (searchController) searchController.abort();
+        searchController = new AbortController();
+        showFeedback('Searching…');
+        try {
+            const res = await fetch('{% url "sales:medicine_search_api" %}?q=' + encodeURIComponent(query), {
+                signal: searchController.signal
             });
-    }, 250);
-});
-
-clearSearchBtn.addEventListener('click', () => {
-    searchInput.value = '';
-    suggestionsBox.style.display = 'none';
-});
-
-// Hide suggestions when clicking outside
-document.addEventListener('click', function(e) {
-    if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
-        suggestionsBox.style.display = 'none';
+            if (!res.ok) throw new Error('Search failed');
+            const data = await res.json();
+            renderSuggestions(data.results || []);
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            suggestionsBox.style.display = 'none';
+            showFeedback('Could not search medicines. Check your connection and try again.', true);
+        }
     }
-});
 
-// Select medicine and fetch its available batches
-function selectMedicine(med) {
-    suggestionsBox.style.display = 'none';
-    searchInput.value = '';
+    function renderSuggestions(results) {
+        suggestionsBox.innerHTML = '';
+        if (!results.length) {
+            suggestionsBox.innerHTML = '<div class="list-group-item text-muted">No medicines found</div>';
+            suggestionsBox.style.display = 'block';
+            showFeedback('');
+            return;
+        }
+        results.forEach(function (med) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'list-group-item list-group-item-action suggestion-row d-flex justify-content-between align-items-center gap-2';
+            const rx = med.requires_prescription ? ' <span class="badge bg-danger">Rx</span>' : '';
+            const stockBadge = med.total_stock > 0
+                ? '<span class="badge bg-success">' + med.total_stock + ' in stock</span>'
+                : '<span class="badge bg-danger">Out of stock</span>';
+            btn.innerHTML =
+                '<div class="text-start"><strong>' + escapeHtml(med.name) + '</strong>' + rx +
+                (med.generic_name ? '<small class="text-muted d-block">' + escapeHtml(med.generic_name) + '</small>' : '') +
+                '</div><div>' + stockBadge + '</div>';
+            btn.addEventListener('click', function () { selectMedicine(med); });
+            suggestionsBox.appendChild(btn);
+        });
+        suggestionsBox.style.display = 'block';
+        showFeedback(results.length + ' result' + (results.length === 1 ? '' : 's') + ' — press Enter to add the first.');
+    }
 
-    fetch(`/sales/api/medicine-batches/${med.id}/`)
-        .then(res => res.json())
-        .then(data => {
+    clearSearchBtn.addEventListener('click', function () {
+        searchInput.value = '';
+        suggestionsBox.style.display = 'none';
+        showFeedback('');
+        searchInput.focus();
+    });
+
+    document.addEventListener('click', function (e) {
+        if (!searchInput.contains(e.target) && !suggestionsBox.contains(e.target)) {
+            suggestionsBox.style.display = 'none';
+        }
+    });
+
+    searchInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const first = suggestionsBox.querySelector('.suggestion-row');
+            if (first) first.click();
+        } else if (e.key === 'Escape') {
+            suggestionsBox.style.display = 'none';
+        }
+    });
+
+    // ---------- Add items ----------
+    async function selectMedicine(med) {
+        suggestionsBox.style.display = 'none';
+        searchInput.value = '';
+        showFeedback('');
+        try {
+            const res = await fetch('{% url "sales:medicine_batches_api" medicine_pk=0 %}'.replace('/0/', '/' + med.id + '/'));
+            const data = await res.json();
             if (!data.batches || data.batches.length === 0) {
-                alert(`No available active batches in stock for ${med.name}.`);
+                showFeedback('No valid (non-expired) stock for ' + med.name + '.', true);
                 return;
             }
-            addBillRow(med, data.batches);
-        });
-}
-
-function addBillRow(medicine, batches) {
-    if (emptyRow) {
-        emptyRow.style.display = 'none';
+            addBillRow(data.medicine || med, data.batches);
+            searchInput.focus();
+        } catch (err) {
+            showFeedback('Could not load batches for ' + med.name + '.', true);
+        }
     }
 
-    const currentIndex = itemIndex++;
-    rowCount++;
+    function findExistingRow(medicineId) {
+        return billItemsBody.querySelector('tr[id^="row-"][data-medicine-id="' + medicineId + '"]');
+    }
 
-    const tr = document.createElement('tr');
-    tr.id = `row-${currentIndex}`;
+    function addBillRow(medicine, batches, selected) {
+        if (emptyRow) emptyRow.style.display = 'none';
 
-    let batchOptionsHtml = '';
-    batches.forEach(b => {
-        batchOptionsHtml += `<option value="${b.id}" data-price="${b.selling_price}" data-max="${b.quantity}">
-            ${b.batch_number} (Exp: ${b.expiry_date}, Stock: ${b.quantity}, ₹${b.selling_price})
-        </option>`;
-    });
-
-    const defaultBatch = batches[0];
-
-    tr.innerHTML = `
-        <td>
-            <strong>${medicine.name}</strong>
-            <input type="hidden" name="items-${currentIndex}-medicine_id" value="${medicine.id}">
-        </td>
-        <td>
-            <select name="items-${currentIndex}-batch_id" class="form-select form-select-sm batch-select" required>
-                ${batchOptionsHtml}
-            </select>
-        </td>
-        <td>
-            <input type="number" step="0.01" min="0" name="items-${currentIndex}-unit_price"
-                   class="form-control form-control-sm price-input" value="${defaultBatch.selling_price}" required>
-        </td>
-        <td>
-            <input type="number" min="1" max="${defaultBatch.quantity}" name="items-${currentIndex}-quantity"
-                   class="form-control form-control-sm qty-input" value="1" required>
-        </td>
-        <td class="fw-bold line-total">
-            ₹${parseFloat(defaultBatch.selling_price).toFixed(2)}
-        </td>
-        <td class="text-center">
-            <button type="button" class="btn btn-sm btn-outline-danger remove-row-btn">
-                <i class="bi bi-x-lg"></i>
-            </button>
-        </td>
-    `;
-
-    billItemsBody.appendChild(tr);
-
-    // Event listeners on row controls
-    const batchSelect = tr.querySelector('.batch-select');
-    const priceInput = tr.querySelector('.price-input');
-    const qtyInput = tr.querySelector('.qty-input');
-    const removeBtn = tr.querySelector('.remove-row-btn');
-
-    batchSelect.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        const newPrice = selectedOption.getAttribute('data-price');
-        const maxQty = selectedOption.getAttribute('data-max');
-        priceInput.value = newPrice;
-        qtyInput.max = maxQty;
-        if (parseInt(qtyInput.value) > parseInt(maxQty)) {
-            qtyInput.value = maxQty;
+        // Scanned/added twice → bump the existing line instead of duplicating.
+        if (!selected) {
+            const existing = findExistingRow(medicine.id);
+            if (existing) {
+                const qty = existing.querySelector('.qty-input');
+                const max = parseInt(qty.max) || 9999;
+                if (parseInt(qty.value) < max) {
+                    qty.value = parseInt(qty.value) + 1;
+                    recalculateTotals();
+                    existing.classList.add('table-success');
+                    setTimeout(function () { existing.classList.remove('table-success'); }, 350);
+                } else {
+                    showFeedback('Maximum stock for this batch already added.', true);
+                }
+                return;
+            }
         }
-        recalculateTotals();
-    });
 
-    priceInput.addEventListener('input', recalculateTotals);
-    qtyInput.addEventListener('input', function() {
-        const max = parseInt(this.max) || 9999;
-        if (parseInt(this.value) > max) {
-            alert(`Only ${max} units available in this batch.`);
-            this.value = max;
+        const currentIndex = itemIndex++;
+        rowCount++;
+
+        const tr = document.createElement('tr');
+        tr.id = 'row-' + currentIndex;
+        tr.dataset.medicineId = medicine.id;
+
+        let batchOptionsHtml = '';
+        batches.forEach(function (b) {
+            batchOptionsHtml += '<option value="' + b.id + '" data-price="' + b.selling_price +
+                '" data-max="' + b.quantity + '">' +
+                escapeHtml(b.batch_number) + ' · exp ' + b.expiry_date +
+                ' · ' + b.quantity + ' left · ₹' + b.selling_price + '</option>';
+        });
+
+        const defaultBatch = batches[0];
+        const taxOptions = ['0', '5', '12', '18', '28'].map(function (rate) {
+            return '<option value="' + rate + '">' + rate + '%</option>';
+        }).join('');
+
+        const rxBadge = medicine.requires_prescription
+            ? ' <span class="badge bg-danger" title="Prescription required">Rx</span>' : '';
+        const priceReadonly = CAN_EDIT_PRICE ? '' : 'readonly';
+
+        tr.innerHTML =
+            '<td><strong>' + escapeHtml(medicine.name) + '</strong>' + rxBadge +
+            '<input type="hidden" name="items-' + currentIndex + '-medicine_id" value="' + medicine.id + '">' +
+            (medicine.generic_name ? '<div class="small text-muted">' + escapeHtml(medicine.generic_name) + '</div>' : '') +
+            '</td>' +
+            '<td><select name="items-' + currentIndex + '-batch_id" class="form-select form-select-sm batch-select" required>' + batchOptionsHtml + '</select></td>' +
+            '<td><input type="number" step="0.01" min="0" name="items-' + currentIndex + '-unit_price" class="form-control form-control-sm price-input" value="' + defaultBatch.selling_price + '" ' + priceReadonly + ' required></td>' +
+            '<td><input type="number" min="1" max="' + defaultBatch.quantity + '" name="items-' + currentIndex + '-quantity" class="form-control form-control-sm qty-input" value="1" required></td>' +
+            '<td><select name="items-' + currentIndex + '-tax_percent" class="form-select form-select-sm tax-select">' + taxOptions + '</select></td>' +
+            '<td class="fw-bold text-end line-total pos-total">₹0.00</td>' +
+            '<td class="text-center"><button type="button" class="btn btn-sm btn-outline-danger remove-row-btn" title="Remove"><i class="bi bi-x-lg"></i></button></td>';
+
+        billItemsBody.appendChild(tr);
+
+        const batchSelect = tr.querySelector('.batch-select');
+        const priceInput = tr.querySelector('.price-input');
+        const qtyInput = tr.querySelector('.qty-input');
+        const taxSelect = tr.querySelector('.tax-select');
+        const removeBtn = tr.querySelector('.remove-row-btn');
+
+        // Apply rehydrated values (after a failed submit) or defaults.
+        const rehydratedTax = selected && selected.tax_percent != null
+            ? String(parseFloat(selected.tax_percent))
+            : String(DEFAULT_TAX);
+        taxSelect.value = rehydratedTax;
+        if (!['0', '5', '12', '18', '28'].includes(taxSelect.value)) taxSelect.value = '0';
+
+        if (selected) {
+            if (selected.batch_id) batchSelect.value = String(selected.batch_id);
+            const opt = batchSelect.options[batchSelect.selectedIndex];
+            const max = opt ? opt.getAttribute('data-max') : defaultBatch.quantity;
+            qtyInput.max = max;
+            qtyInput.value = selected.quantity || 1;
+            priceInput.value = selected.unit_price || (opt ? opt.getAttribute('data-price') : defaultBatch.selling_price);
         }
-        recalculateTotals();
-    });
 
-    removeBtn.addEventListener('click', function() {
-        tr.remove();
-        rowCount--;
-        if (rowCount === 0 && emptyRow) {
-            emptyRow.style.display = '';
+        batchSelect.addEventListener('change', function () {
+            const opt = this.options[this.selectedIndex];
+            priceInput.value = opt.getAttribute('data-price');
+            const max = parseInt(opt.getAttribute('data-max')) || 1;
+            qtyInput.max = max;
+            if (parseInt(qtyInput.value) > max) qtyInput.value = max;
+            recalculateTotals();
+        });
+
+        priceInput.addEventListener('input', recalculateTotals);
+        taxSelect.addEventListener('change', recalculateTotals);
+        qtyInput.addEventListener('input', function () {
+            const max = parseInt(this.max) || 9999;
+            if (parseInt(this.value) > max) {
+                this.value = max;
+                showFeedback('Only ' + max + ' units available in this batch.', true);
+            }
+            recalculateTotals();
+        });
+
+        removeBtn.addEventListener('click', function () {
+            tr.remove();
+            rowCount--;
+            if (rowCount === 0 && emptyRow) emptyRow.style.display = '';
+            recalculateTotals();
+        });
+
+        recalculateTotals();
+    }
+
+    function recalculateTotals() {
+        let subtotal = 0;
+        let taxTotal = 0;
+        const rows = billItemsBody.querySelectorAll('tr[id^="row-"]');
+
+        rows.forEach(function (row) {
+            const price = parseFloat(row.querySelector('.price-input').value) || 0;
+            const qty = parseInt(row.querySelector('.qty-input').value) || 0;
+            const taxPct = parseFloat(row.querySelector('.tax-select').value) || 0;
+            const line = price * qty;
+            const lineTax = line * taxPct / 100;
+            row.querySelector('.line-total').textContent = money(line + lineTax);
+            subtotal += line;
+            taxTotal += lineTax;
+        });
+
+        const discount = parseFloat(discountInput.value) || 0;
+        const grandTotal = Math.max(0, subtotal + taxTotal - discount);
+
+        displaySubtotal.textContent = money(subtotal);
+        displayTax.textContent = '+' + money(taxTotal);
+        displayGrandTotal.textContent = money(grandTotal);
+
+        const received = parseFloat(cashReceivedInput.value) || 0;
+        if (received > 0 && received >= grandTotal) {
+            displayChange.textContent = money(received - grandTotal);
+            displayChange.className = 'fw-bold text-success pos-total';
+            document.getElementById('change-box').className = 'change-due mb-3';
+        } else if (received > 0 && received < grandTotal) {
+            displayChange.textContent = 'Short ' + money(grandTotal - received);
+            displayChange.className = 'fw-bold text-danger pos-total';
+            document.getElementById('change-box').className = 'change-due mb-3 border-danger';
+        } else {
+            displayChange.textContent = money(0);
+            displayChange.className = 'fw-bold pos-total';
+            document.getElementById('change-box').className = 'change-due mb-3';
         }
+
+        itemsCountBadge.textContent = rows.length + ' item' + (rows.length === 1 ? '' : 's');
+        submitBtn.disabled = rows.length === 0;
+    }
+
+    discountInput.addEventListener('input', recalculateTotals);
+    cashReceivedInput.addEventListener('input', recalculateTotals);
+    paymentMethod.addEventListener('change', function () {
+        if (this.value === 'cash') cashReceivedInput.focus();
+    });
+
+    clearBillBtn.addEventListener('click', function () {
+        if (rowCount === 0) return;
+        if (!window.confirm('Remove every item from this bill?')) return;
+        billItemsBody.querySelectorAll('tr[id^="row-"]').forEach(function (r) { r.remove(); });
+        rowCount = 0;
+        if (emptyRow) emptyRow.style.display = '';
         recalculateTotals();
+        searchInput.focus();
     });
 
-    recalculateTotals();
-}
-
-function recalculateTotals() {
-    let subtotal = 0;
-    const rows = billItemsBody.querySelectorAll('tr[id^="row-"]');
-
-    rows.forEach(r => {
-        const price = parseFloat(r.querySelector('.price-input').value) || 0;
-        const qty = parseInt(r.querySelector('.qty-input').value) || 0;
-        const total = price * qty;
-        r.querySelector('.line-total').innerText = `₹${total.toFixed(2)}`;
-        subtotal += total;
+    // ---------- Keyboard shortcuts ----------
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'F2') {
+            e.preventDefault();
+            searchInput.focus();
+            searchInput.select();
+        } else if (e.key === 'F9') {
+            e.preventDefault();
+            if (!submitBtn.disabled) form.requestSubmit();
+        }
     });
 
-    const taxPercent = parseFloat(taxPercentInput.value) || 0;
-    const discount = parseFloat(discountInput.value) || 0;
+    // Guard against double submission.
+    form.addEventListener('submit', function () {
+        if (submitBtn.disabled) return;
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Saving…';
+    });
 
-    const taxAmount = (subtotal * taxPercent) / 100;
-    const grandTotal = Math.max(0, subtotal + taxAmount - discount);
+    // ---------- Rehydrate a bill after a server-side validation error ----------
+    async function rehydrate() {
+        let items = [];
+        try {
+            items = JSON.parse(document.getElementById('repost-items').textContent || '[]');
+        } catch (err) { items = []; }
+        if (!items.length) return;
 
-    displaySubtotal.innerText = `₹${subtotal.toFixed(2)}`;
-    displayTax.innerText = `+₹${taxAmount.toFixed(2)}`;
-    displayGrandTotal.innerText = `₹${grandTotal.toFixed(2)}`;
+        for (const item of items) {
+            try {
+                const res = await fetch('{% url "sales:medicine_batches_api" medicine_pk=0 %}'.replace('/0/', '/' + item.medicine_id + '/'));
+                const data = await res.json();
+                if (data.batches && data.batches.length) {
+                    addBillRow(data.medicine || { id: item.medicine_id, name: 'Medicine' }, data.batches, item);
+                }
+            } catch (err) { /* skip item that can no longer be loaded */ }
+        }
+        showFeedback('Your bill was restored. Please review the highlighted item and try again.', true);
+    }
 
-    itemsCountBadge.innerText = `${rows.length} Item${rows.length === 1 ? '' : 's'}`;
-    submitBtn.disabled = rows.length === 0;
-}
-
-taxPercentInput.addEventListener('input', recalculateTotals);
-discountInput.addEventListener('input', recalculateTotals);
+    // Start focused and ready to scan.
+    searchInput.focus();
+    rehydrate();
+})();
 </script>
 {% endblock %}

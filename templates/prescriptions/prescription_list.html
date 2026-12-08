@@ -1,30 +1,45 @@
 {% extends 'base.html' %}
 
 {% block title %}Prescriptions - PharmaFlow{% endblock %}
-{% block page_title %}Prescription Records & Archive{% endblock %}
+{% block page_title %}Prescription Records &amp; Archive{% endblock %}
 
 {% block top_actions %}
+{% if nav_is_manager or nav_is_pharmacist %}
 <a href="{% url 'prescriptions:prescription_upload' %}" class="btn btn-primary btn-sm">
     <i class="bi bi-upload"></i> Upload Prescription
 </a>
+{% endif %}
 {% endblock %}
 
 {% block content %}
 <div class="search-bar">
-    <form method="get" class="row g-3">
-        <div class="col-md-9">
+    <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-6">
+            <label class="form-label small mb-1">Search</label>
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by patient name, doctor, or patient phone number...">
+                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Patient name, doctor, or phone...">
             </div>
         </div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1">Status</label>
+            <select name="status" class="form-select">
+                <option value="">All</option>
+                <option value="pending" {% if status_filter == 'pending' %}selected{% endif %}>Pending (not dispensed)</option>
+                <option value="dispensed" {% if status_filter == 'dispensed' %}selected{% endif %}>Dispensed</option>
+            </select>
+        </div>
         <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary w-100">Search</button>
-            {% if query %}
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel"></i> Filter</button>
+            {% if query or status_filter %}
             <a href="{% url 'prescriptions:prescription_list' %}" class="btn btn-outline-secondary">Reset</a>
             {% endif %}
         </div>
     </form>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <small class="text-muted">{{ total_count }} prescription{{ total_count|pluralize }}</small>
 </div>
 
 <div class="table-container">
@@ -37,6 +52,7 @@
                 <th>Patient Phone</th>
                 <th>Doctor</th>
                 <th>Prescription Date</th>
+                <th>Status</th>
                 <th>Uploaded</th>
                 <th class="text-end">Actions</th>
             </tr>
@@ -53,17 +69,28 @@
                 <td>{{ rx.patient_phone|default:"-" }}</td>
                 <td>{{ rx.doctor_name|default:"Not specified" }}</td>
                 <td>{{ rx.prescription_date|date:"d M Y" }}</td>
+                <td>
+                    {% if rx.sale %}
+                    <span class="badge bg-success">Dispensed</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark">Pending</span>
+                    {% endif %}
+                </td>
                 <td><small class="text-muted">{{ rx.created_at|date:"d M Y, h:i A" }}</small></td>
-                <td class="text-end">
+                <td class="text-end text-nowrap">
                     <a href="{% url 'prescriptions:prescription_detail' rx.pk %}" class="btn btn-sm btn-outline-primary" title="View Document">
                         <i class="bi bi-eye"></i> View
                     </a>
+                    {% if nav_is_manager or nav_is_pharmacist %}
                     <a href="{% url 'prescriptions:prescription_edit' rx.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit Metadata">
                         <i class="bi bi-pencil"></i>
                     </a>
+                    {% endif %}
+                    {% if nav_is_manager %}
                     <a href="{% url 'prescriptions:prescription_delete' rx.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">
                         <i class="bi bi-trash"></i>
                     </a>
+                    {% endif %}
                 </td>
             </tr>
             {% endfor %}
@@ -74,8 +101,11 @@
         <i class="bi bi-file-earmark-medical"></i>
         <h5>No prescriptions archived</h5>
         <p>Digitally store doctor prescriptions and link them with patient sales records.</p>
+        {% if nav_is_manager or nav_is_pharmacist %}
         <a href="{% url 'prescriptions:prescription_upload' %}" class="btn btn-primary btn-sm">Upload First Prescription</a>
+        {% endif %}
     </div>
     {% endif %}
+    {% include 'includes/pagination.html' %}
 </div>
 {% endblock %}

@@ -64,7 +64,7 @@
                 <td>{{ po.supplier.name }}</td>
                 <td>{{ po.order_date|date:"d M Y" }}</td>
                 <td><small class="text-muted">{{ po.invoice_reference|default:"-" }}</small></td>
-                <td class="fw-semibold">₹{{ po.total_amount|floatformat:2|intcomma }}</td>
+                <td class="fw-semibold">₹{{ po.computed_total|default:0|floatformat:2|intcomma }}</td>
                 <td>
                     {% if po.status == 'received' %}
                     <span class="badge bg-success">Received (Stocked)</span>
@@ -96,5 +96,6 @@
         <a href="{% url 'suppliers:purchase_create' %}" class="btn btn-primary btn-sm">Create First Purchase Order</a>
     </div>
     {% endif %}
+    {% include 'includes/pagination.html' %}
 </div>
 {% endblock %}

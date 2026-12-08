@@ -6,20 +6,38 @@
 
 {% block top_actions %}
 <a href="{% url 'inventory:medicine_list' %}" class="btn btn-outline-secondary btn-sm me-2">
-    <i class="bi bi-arrow-left"></i> Back to Inventory
+    <i class="bi bi-arrow-left"></i> Back
 </a>
+{% if nav_is_manager or nav_is_pharmacist %}
 <a href="{% url 'inventory:batch_create' medicine.pk %}" class="btn btn-success btn-sm me-2">
     <i class="bi bi-plus-circle"></i> Add Batch
 </a>
 <a href="{% url 'inventory:medicine_edit' medicine.pk %}" class="btn btn-primary btn-sm me-2">
     <i class="bi bi-pencil"></i> Edit
 </a>
+{% endif %}
+{% if nav_is_manager %}
+{% if medicine.is_active %}
 <a href="{% url 'inventory:medicine_delete' medicine.pk %}" class="btn btn-outline-danger btn-sm">
-    <i class="bi bi-trash"></i> Delete
+    <i class="bi bi-archive"></i> Archive
 </a>
+{% else %}
+<form method="post" action="{% url 'inventory:medicine_restore' medicine.pk %}" class="d-inline">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-arrow-counterclockwise"></i> Restore
+    </button>
+</form>
+{% endif %}
+{% endif %}
 {% endblock %}
 
 {% block content %}
+{% if not medicine.is_active %}
+<div class="alert alert-secondary">
+    <i class="bi bi-archive"></i> This medicine is archived and hidden from normal lists. Sales history is preserved.
+</div>
+{% endif %}
 <div class="row g-4">
     <!-- Medicine Details Card -->
     <div class="col-lg-4">
@@ -72,6 +90,11 @@
                     <p class="small text-secondary mb-0">{{ medicine.description|linebreaksbr }}</p>
                 </div>
                 {% endif %}
+                {% if nav_is_manager or nav_is_pharmacist %}
+                <a href="{% url 'inventory:alerts' %}" class="btn btn-outline-warning btn-sm w-100">
+                    <i class="bi bi-bell"></i> Open alerts hub
+                </a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -81,60 +104,101 @@
         <div class="content-card">
             <div class="card-header d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-boxes text-primary"></i> Batches in Stock ({{ batches.count }})</span>
+                {% if nav_is_manager or nav_is_pharmacist %}
                 <a href="{% url 'inventory:batch_create' medicine.pk %}" class="btn btn-sm btn-outline-success">
                     <i class="bi bi-plus-lg"></i> Add Batch
                 </a>
+                {% endif %}
             </div>
             <div class="card-body p-0">
                 {% if batches %}
-                <table class="table table-hover mb-0 align-middle">
-                    <thead>
-                        <tr>
-                            <th>Batch No.</th>
-                            <th>Expiry Date</th>
-                            <th>Stock</th>
-                            <th>Cost Price</th>
-                            <th>Selling Price</th>
-                            <th>Status</th>
-                            <th class="text-end">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for batch in batches %}
-                        <tr class="{% if batch.is_expired %}table-danger{% elif batch.is_near_expiry %}table-warning{% endif %}">
-                            <td class="fw-semibold">{{ batch.batch_number }}</td>
-                            <td>{{ batch.expiry_date|date:"d M Y" }}</td>
-                            <td>{{ batch.quantity }}</td>
-                            <td>₹{{ batch.purchase_price|floatformat:2|intcomma }}</td>
-                            <td>₹{{ batch.selling_price|floatformat:2|intcomma }}</td>
-                            <td>
-                                {% if batch.is_expired %}
-                                <span class="badge badge-expired">Expired</span>
-                                {% elif batch.is_near_expiry %}
-                                <span class="badge badge-near-expiry">Near Expiry</span>
-                                {% else %}
-                                <span class="badge badge-stock-ok">Valid</span>
-                                {% endif %}
-                            </td>
-                            <td class="text-end">
-                                <a href="{% url 'inventory:batch_edit' batch.pk %}" class="btn btn-sm btn-outline-primary">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th>Batch No.</th>
+                                <th>Expiry</th>
+                                <th>Stock</th>
+                                <th>Cost</th>
+                                <th>Selling</th>
+                                <th>Status</th>
+                                <th class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for batch in batches %}
+                            <tr class="{% if batch.is_expired %}table-danger{% elif batch.is_near_expiry %}table-warning{% endif %}">
+                                <td class="fw-semibold">{{ batch.batch_number }}</td>
+                                <td>{{ batch.expiry_date|date:"d M Y" }}</td>
+                                <td>{{ batch.quantity }}</td>
+                                <td>₹{{ batch.purchase_price|floatformat:2|intcomma }}</td>
+                                <td>₹{{ batch.selling_price|floatformat:2|intcomma }}</td>
+                                <td>
+                                    {% if batch.is_expired %}
+                                    <span class="badge badge-expired">Expired</span>
+                                    {% elif batch.is_near_expiry %}
+                                    <span class="badge badge-near-expiry">Near Expiry</span>
+                                    {% else %}
+                                    <span class="badge badge-stock-ok">Valid</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end text-nowrap">
+                                    {% if nav_is_manager or nav_is_pharmacist %}
+                                    <a href="{% url 'inventory:batch_adjust' batch.pk %}" class="btn btn-sm btn-outline-danger" title="Adjust stock">
+                                        <i class="bi bi-sliders"></i>
+                                    </a>
+                                    <a href="{% url 'inventory:batch_edit' batch.pk %}" class="btn btn-sm btn-outline-primary" title="Edit batch">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
                 {% else %}
                 <div class="empty-state py-4">
                     <i class="bi bi-inbox"></i>
                     <h6>No batches recorded yet</h6>
                     <p class="small">Add a batch manually or receive a purchase order from a supplier.</p>
+                    {% if nav_is_manager or nav_is_pharmacist %}
                     <a href="{% url 'inventory:batch_create' medicine.pk %}" class="btn btn-sm btn-success">Add First Batch</a>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
         </div>
+
+        {% if adjustments %}
+        <div class="content-card">
+            <div class="card-header"><i class="bi bi-clock-history text-primary"></i> Recent stock adjustments</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead><tr><th>When</th><th>Batch</th><th>Change</th><th>Reason</th><th>By</th></tr></thead>
+                        <tbody>
+                            {% for adj in adjustments %}
+                            <tr>
+                                <td><small class="text-muted">{{ adj.created_at|date:"d M, H:i" }}</small></td>
+                                <td>{{ adj.batch.batch_number }}</td>
+                                <td>
+                                    {% if adj.quantity_delta >= 0 %}
+                                    <span class="badge bg-success">+{{ adj.quantity_delta }}</span>
+                                    {% else %}
+                                    <span class="badge bg-danger">{{ adj.quantity_delta }}</span>
+                                    {% endif %}
+                                </td>
+                                <td><small>{{ adj.get_reason_display }}</small></td>
+                                <td><small class="text-muted">{{ adj.adjusted_by.username|default:"—" }}</small></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% endif %}
     </div>
 </div>
 {% endblock %}

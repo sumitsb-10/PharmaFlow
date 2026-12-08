@@ -1,0 +1,54 @@
+{% extends 'base.html' %}
+
+{% block title %}Adjust Stock - PharmaFlow{% endblock %}
+{% block page_title %}Adjust Stock{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'inventory:medicine_detail' batch.medicine.pk %}" class="btn btn-outline-secondary btn-sm">
+    <i class="bi bi-arrow-left"></i> Back to {{ batch.medicine.name }}
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-6">
+        <div class="form-card mx-auto">
+            <h4 class="mb-3">Adjust stock</h4>
+            <div class="alert alert-info py-2">
+                <div><strong>{{ batch.medicine.name }}</strong> — batch {{ batch.batch_number }}</div>
+                <div class="small">Expiry {{ batch.expiry_date|date:"d M Y" }} · Current stock: <strong>{{ batch.quantity }}</strong> units</div>
+            </div>
+            <form method="post" novalidate>
+                {% csrf_token %}
+                {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="{{ form.direction.id_for_label }}" class="form-label">Direction</label>
+                        {{ form.direction }}
+                    </div>
+                    <div class="col-md-6">
+                        <label for="{{ form.quantity.id_for_label }}" class="form-label">Quantity *</label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}<div class="text-danger small">{{ form.quantity.errors.0 }}</div>{% endif %}
+                    </div>
+                    <div class="col-12">
+                        <label for="{{ form.reason.id_for_label }}" class="form-label">Reason *</label>
+                        {{ form.reason }}
+                    </div>
+                    <div class="col-12">
+                        <label for="{{ form.notes.id_for_label }}" class="form-label">Notes</label>
+                        {{ form.notes }}
+                    </div>
+                </div>
+                <div class="alert alert-light border mt-4 small mb-0">
+                    Every adjustment is recorded in the audit log with your name.
+                </div>
+                <div class="mt-4 pt-3 border-top d-flex gap-2 justify-content-end">
+                    <a href="{% url 'inventory:medicine_detail' batch.medicine.pk %}" class="btn btn-outline-secondary">Cancel</a>
+                    <button type="submit" class="btn btn-primary"><i class="bi bi-sliders"></i> Apply adjustment</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

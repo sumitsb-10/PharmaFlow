@@ -2,50 +2,58 @@
 {% load humanize %}
 
 {% block title %}Sales & Billing - PharmaFlow{% endblock %}
-{% block page_title %}Sales & Billing{% endblock %}
+{% block page_title %}Sales &amp; Billing{% endblock %}
 
 {% block top_actions %}
 <a href="{% url 'sales:sale_create' %}" class="btn btn-success btn-sm">
-    <i class="bi bi-plus-circle"></i> New Bill / Sale
+    <i class="bi bi-plus-circle"></i> New Bill
 </a>
 {% endblock %}
 
 {% block content %}
-<!-- Quick Stats Bar -->
 <div class="row g-3 mb-4">
     <div class="col-md-6 col-lg-3">
         <div class="stat-card">
-            <div class="stat-label">Sales Recorded</div>
+            <div class="stat-label">Sales recorded</div>
             <div class="stat-value">{{ sale_count }}</div>
             <small class="text-muted">Filtered transactions</small>
         </div>
     </div>
     <div class="col-md-6 col-lg-3">
         <div class="stat-card success">
-            <div class="stat-label">Total Revenue</div>
+            <div class="stat-label">Total revenue</div>
             <div class="stat-value">₹{{ total_revenue|floatformat:0|intcomma }}</div>
-            <small class="text-muted">Total sum</small>
+            <small class="text-muted">Sum of filtered bills</small>
+        </div>
+    </div>
+    <div class="col-lg-6 d-flex align-items-center">
+        <div class="d-flex flex-wrap gap-2 ms-lg-auto">
+            <a href="?range=today" class="btn btn-sm {% if range_filter == 'today' %}btn-primary{% else %}btn-outline-primary{% endif %}">Today</a>
+            <a href="?range=week" class="btn btn-sm {% if range_filter == 'week' %}btn-primary{% else %}btn-outline-primary{% endif %}">Last 7 days</a>
+            <a href="?range=month" class="btn btn-sm {% if range_filter == 'month' %}btn-primary{% else %}btn-outline-primary{% endif %}">This month</a>
+            <a href="{% url 'sales:sale_list' %}" class="btn btn-sm btn-outline-secondary">All</a>
         </div>
     </div>
 </div>
 
 <!-- Search & Date Filter -->
 <div class="search-bar">
-    <form method="get" class="row g-3">
+    <form method="get" class="row g-2 align-items-end">
         <div class="col-md-6">
+            <label class="form-label small mb-1">Search</label>
             <div class="input-group">
                 <span class="input-group-text"><i class="bi bi-search"></i></span>
-                <input type="text" name="q" value="{{ query }}" class="form-control" placeholder="Search by invoice number, customer name or phone...">
+                <input type="text" name="q" value="{{ query }}" class="form-control"
+                       placeholder="Invoice number, customer name or phone...">
             </div>
         </div>
         <div class="col-md-3">
-            <input type="date" name="date" value="{{ date_filter }}" class="form-control" placeholder="Filter by date">
+            <label class="form-label small mb-1">Exact date</label>
+            <input type="date" name="date" value="{{ date_filter }}" class="form-control">
         </div>
         <div class="col-md-3 d-flex gap-2">
-            <button type="submit" class="btn btn-primary w-100">Filter</button>
-            {% if query or date_filter %}
-            <a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary">Reset</a>
-            {% endif %}
+            <button type="submit" class="btn btn-primary w-100"><i class="bi bi-funnel"></i> Filter</button>
+            {% if query or date_filter %}<a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary">Reset</a>{% endif %}
         </div>
     </form>
 </div>
@@ -53,60 +61,60 @@
 <!-- Sales Table -->
 <div class="table-container">
     {% if sales %}
-    <table class="table table-hover align-middle">
-        <thead>
-            <tr>
-                <th>Invoice #</th>
-                <th>Date & Time</th>
-                <th>Customer</th>
-                <th>Items</th>
-                <th>Payment</th>
-                <th>Subtotal</th>
-                <th>Tax / Disc</th>
-                <th>Total Paid</th>
-                <th class="text-end">Action</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for s in sales %}
-            <tr>
-                <td class="fw-bold">
-                    <a href="{% url 'sales:sale_detail' s.pk %}" class="text-decoration-none">
-                        {{ s.invoice_number }}
-                    </a>
-                </td>
-                <td>{{ s.sale_date|date:"d M Y, h:i A" }}</td>
-                <td>
-                    <span class="fw-semibold">{{ s.customer_name }}</span>
-                    {% if s.customer_phone %}<br><small class="text-muted">{{ s.customer_phone }}</small>{% endif %}
-                </td>
-                <td><span class="badge bg-light text-dark">{{ s.items.count }} item{{ s.items.count|pluralize }}</span></td>
-                <td>
-                    <span class="badge bg-secondary text-uppercase">{{ s.payment_method }}</span>
-                </td>
-                <td>₹{{ s.subtotal|floatformat:2|intcomma }}</td>
-                <td>
-                    <small class="text-muted">
-                        +₹{{ s.tax_amount|floatformat:2 }} / -₹{{ s.discount|floatformat:2 }}
-                    </small>
-                </td>
-                <td class="fw-bold text-success">₹{{ s.total_amount|floatformat:2|intcomma }}</td>
-                <td class="text-end">
-                    <a href="{% url 'sales:sale_detail' s.pk %}" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-eye"></i> Invoice
-                    </a>
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>Invoice #</th>
+                    <th>Date &amp; time</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Payment</th>
+                    <th class="text-end">Subtotal</th>
+                    <th class="text-end">Tax / disc.</th>
+                    <th class="text-end">Total</th>
+                    <th class="text-end no-print">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in sales %}
+                <tr>
+                    <td class="fw-bold">
+                        <a href="{% url 'sales:sale_detail' s.pk %}" class="text-decoration-none">{{ s.invoice_number }}</a>
+                    </td>
+                    <td>{{ s.sale_date|date:"d M Y, h:i A" }}</td>
+                    <td>
+                        <span class="fw-semibold">{{ s.customer_name }}</span>
+                        {% if s.customer_phone %}<br><small class="text-muted">{{ s.customer_phone }}</small>{% endif %}
+                    </td>
+                    <td><span class="badge bg-light text-dark">{{ s.item_count }} item{{ s.item_count|pluralize }}</span></td>
+                    <td><span class="badge bg-secondary text-uppercase">{{ s.get_payment_method_display }}</span></td>
+                    <td class="text-end">₹{{ s.subtotal|floatformat:2|intcomma }}</td>
+                    <td class="text-end">
+                        <small class="text-muted">+₹{{ s.tax_amount|floatformat:2 }} / -₹{{ s.discount|floatformat:2 }}</small>
+                    </td>
+                    <td class="text-end fw-bold text-success">₹{{ s.total_amount|floatformat:2|intcomma }}</td>
+                    <td class="text-end text-nowrap no-print">
+                        <a href="{% url 'sales:sale_detail' s.pk %}" class="btn btn-sm btn-outline-primary" title="View invoice">
+                            <i class="bi bi-eye"></i>
+                        </a>
+                        <a href="{% url 'sales:sale_pdf' s.pk %}" class="btn btn-sm btn-outline-secondary" title="Reprint PDF">
+                            <i class="bi bi-printer"></i>
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
     <div class="empty-state">
         <i class="bi bi-receipt"></i>
         <h5>No sales recorded</h5>
-        <p>Start a new billing session to record patient and customer sales.</p>
+        <p>Start a new billing session to record a sale.</p>
         <a href="{% url 'sales:sale_create' %}" class="btn btn-success btn-sm">Start New Bill</a>
     </div>
     {% endif %}
+    {% include 'includes/pagination.html' %}
 </div>
 {% endblock %}

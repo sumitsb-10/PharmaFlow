@@ -7,12 +7,16 @@
 <a href="{% url 'prescriptions:prescription_list' %}" class="btn btn-outline-secondary btn-sm me-2">
     <i class="bi bi-arrow-left"></i> Back to Archive
 </a>
+{% if nav_is_manager or nav_is_pharmacist %}
 <a href="{% url 'prescriptions:prescription_edit' prescription.pk %}" class="btn btn-primary btn-sm me-2">
     <i class="bi bi-pencil"></i> Edit Details
 </a>
+{% endif %}
+{% if nav_is_manager %}
 <a href="{% url 'prescriptions:prescription_delete' prescription.pk %}" class="btn btn-outline-danger btn-sm">
     <i class="bi bi-trash"></i> Delete
 </a>
+{% endif %}
 {% endblock %}
 
 {% block content %}

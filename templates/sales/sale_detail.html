@@ -5,30 +5,33 @@
 {% block page_title %}Invoice {{ sale.invoice_number }}{% endblock %}
 
 {% block top_actions %}
-<a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary btn-sm me-2">
-    <i class="bi bi-arrow-left"></i> Back to Sales
+<a href="{% url 'sales:sale_list' %}" class="btn btn-outline-secondary btn-sm me-2 no-print">
+    <i class="bi bi-arrow-left"></i> Back
 </a>
-<a href="{% url 'sales:sale_create' %}" class="btn btn-success btn-sm me-2">
+<a href="{% url 'sales:sale_create' %}" class="btn btn-success btn-sm me-2 no-print">
     <i class="bi bi-plus-circle"></i> New Bill
 </a>
 <a href="{% url 'sales:sale_pdf' sale.pk %}" class="btn btn-primary btn-sm me-2 no-print">
     <i class="bi bi-file-earmark-pdf"></i> Download PDF
 </a>
 <button class="btn btn-outline-primary btn-sm no-print" onclick="window.print()">
-    <i class="bi bi-printer"></i> Print Invoice
+    <i class="bi bi-printer"></i> Print
 </button>
 {% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-9">
+    <div class="col-lg-10">
         <div class="content-card p-4">
             <!-- Invoice Header -->
-            <div class="d-flex justify-content-between align-items-start border-bottom pb-4 mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start border-bottom pb-4 mb-4 gap-3">
                 <div>
-                    <h3 class="fw-bold text-primary mb-1"><i class="bi bi-capsule"></i> PharmaFlow Pharmacy</h3>
-                    <p class="text-muted small mb-0">123 Healthcare Boulevard, Medical Enclave</p>
-                    <p class="text-muted small mb-0">Phone: +91 98765 43210 | GSTIN: 27AAAAA0000A1Z5</p>
+                    <h3 class="fw-bold text-primary mb-1"><i class="bi bi-capsule"></i> {{ pharmacy.name|default:"PharmaFlow Pharmacy" }}</h3>
+                    <p class="text-muted small mb-0">{{ pharmacy.address|default:""|linebreaksbr }}</p>
+                    <p class="text-muted small mb-0">
+                        {% if pharmacy.phone %}Phone: {{ pharmacy.phone }}{% endif %}
+                        {% if pharmacy.gstin %} | GSTIN: {{ pharmacy.gstin }}{% endif %}
+                    </p>
                 </div>
                 <div class="text-end">
                     <h4 class="fw-bold mb-1">INVOICE</h4>
@@ -41,15 +44,24 @@
             <!-- Customer & Payment Details -->
             <div class="row mb-4">
                 <div class="col-sm-6">
-                    <h6 class="text-muted text-uppercase small fw-bold">Billed To:</h6>
+                    <h6 class="text-muted text-uppercase small fw-bold">Billed to</h6>
                     <h5 class="fw-bold mb-1">{{ sale.customer_name }}</h5>
                     {% if sale.customer_phone %}
                     <p class="text-muted small mb-0"><i class="bi bi-telephone"></i> {{ sale.customer_phone }}</p>
                     {% endif %}
+                    {% if prescriptions %}
+                    <p class="small mb-0 mt-1">
+                        <i class="bi bi-file-earmark-medical"></i>
+                        Linked prescription:
+                        {% for rx in prescriptions %}
+                        <a href="{% url 'prescriptions:prescription_detail' rx.pk %}">Rx-{{ rx.pk }}</a>{% if not forloop.last %}, {% endif %}
+                        {% endfor %}
+                    </p>
+                    {% endif %}
                 </div>
                 <div class="col-sm-6 text-sm-end">
-                    <h6 class="text-muted text-uppercase small fw-bold">Payment Details:</h6>
-                    <p class="mb-1"><strong>Payment Method:</strong> <span class="text-uppercase badge bg-secondary">{{ sale.payment_method }}</span></p>
+                    <h6 class="text-muted text-uppercase small fw-bold">Payment details</h6>
+                    <p class="mb-1"><strong>Method:</strong> <span class="text-uppercase badge bg-secondary">{{ sale.get_payment_method_display }}</span></p>
                     <p class="mb-0"><strong>Status:</strong> <span class="badge bg-success">PAID</span></p>
                 </div>
             </div>
@@ -59,13 +71,14 @@
                 <table class="table table-bordered align-middle">
                     <thead class="table-light">
                         <tr>
-                            <th style="width: 5%;">#</th>
-                            <th style="width: 35%;">Medicine Description</th>
-                            <th style="width: 15%;">Batch</th>
-                            <th style="width: 15%;">Expiry</th>
-                            <th style="width: 10%;" class="text-center">Qty</th>
-                            <th style="width: 10%;" class="text-end">Unit Price</th>
-                            <th style="width: 10%;" class="text-end">Amount</th>
+                            <th style="width: 4%;">#</th>
+                            <th style="width: 31%;">Medicine</th>
+                            <th style="width: 13%;">Batch</th>
+                            <th style="width: 10%;">Expiry</th>
+                            <th style="width: 8%;" class="text-center">Qty</th>
+                            <th style="width: 11%;" class="text-end">Unit price</th>
+                            <th style="width: 8%;" class="text-center">GST</th>
+                            <th style="width: 13%;" class="text-end">Amount</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -82,6 +95,7 @@
                             <td><small>{{ item.batch.expiry_date|date:"m/Y" }}</small></td>
                             <td class="text-center">{{ item.quantity }}</td>
                             <td class="text-end">₹{{ item.unit_price|floatformat:2|intcomma }}</td>
+                            <td class="text-center"><small>{{ item.tax_percent|floatformat:0 }}%</small></td>
                             <td class="text-end fw-semibold">₹{{ item.total_price|floatformat:2|intcomma }}</td>
                         </tr>
                         {% endfor %}
@@ -97,9 +111,9 @@
                             <td class="text-muted">Subtotal:</td>
                             <td class="text-end fw-semibold">₹{{ sale.subtotal|floatformat:2|intcomma }}</td>
                         </tr>
-                        {% if sale.tax_percent > 0 %}
+                        {% if sale.tax_amount > 0 %}
                         <tr>
-                            <td class="text-muted">GST/Tax ({{ sale.tax_percent }}%):</td>
+                            <td class="text-muted">GST / tax{% if sale.tax_percent %} ({{ sale.tax_percent|floatformat:1 }}%){% endif %}:</td>
                             <td class="text-end fw-semibold">+₹{{ sale.tax_amount|floatformat:2|intcomma }}</td>
                         </tr>
                         {% endif %}
@@ -110,7 +124,7 @@
                         </tr>
                         {% endif %}
                         <tr class="border-top border-2">
-                            <td class="fw-bold fs-5">Grand Total:</td>
+                            <td class="fw-bold fs-5">Grand total:</td>
                             <td class="text-end fw-bold fs-5 text-success">₹{{ sale.total_amount|floatformat:2|intcomma }}</td>
                         </tr>
                     </table>
@@ -125,9 +139,17 @@
             {% endif %}
 
             <div class="border-top pt-3 text-center text-muted small">
-                <p class="mb-0">Thank you for your visit! Medicines once sold cannot be returned without original cash memo.</p>
+                <p class="mb-0">{{ pharmacy.invoice_footer|default:"Thank you for your visit!" }}</p>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if auto_print %}
+<script>
+    window.addEventListener('load', function () { window.print(); });
+</script>
+{% endif %}
 {% endblock %}

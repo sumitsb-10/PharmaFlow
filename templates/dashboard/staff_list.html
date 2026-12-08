@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+
+{% block title %}Staff & Roles - PharmaFlow{% endblock %}
+{% block page_title %}Staff &amp; Roles{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'dashboard:staff_create' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-person-plus"></i> Add Staff
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="search-bar">
+    <form method="get" class="row g-3">
+        <div class="col-md-9">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" name="q" value="{{ query }}" class="form-control"
+                       placeholder="Search by username, name or email...">
+            </div>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary w-100">Search</button>
+            {% if query %}<a href="{% url 'dashboard:staff_list' %}" class="btn btn-outline-secondary">Reset</a>{% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="table-container">
+    <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <span class="fw-semibold"><i class="bi bi-people text-primary"></i> Accounts</span>
+        <span class="badge bg-light text-dark border">{{ total_users }} total</span>
+    </div>
+    {% if users %}
+    <table class="table table-hover align-middle">
+        <thead>
+            <tr>
+                <th>Username</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for staff in users %}
+            <tr>
+                <td class="fw-semibold">{{ staff.username }}</td>
+                <td>{{ staff.get_full_name|default:"-" }}</td>
+                <td><small class="text-muted">{{ staff.email|default:"-" }}</small></td>
+                <td>
+                    {% if staff.is_superuser %}
+                    <span class="badge bg-danger">Superuser</span>
+                    {% elif staff.groups.first %}
+                    <span class="badge bg-info text-dark">{{ staff.groups.first.name }}</span>
+                    {% else %}
+                    <span class="badge bg-secondary">No role</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if staff.is_active %}<span class="badge bg-success">Active</span>
+                    {% else %}<span class="badge bg-secondary">Disabled</span>{% endif %}
+                </td>
+                <td class="text-end">
+                    {% if staff.is_superuser %}
+                    <span class="text-muted small">Managed in Django admin</span>
+                    {% else %}
+                    <a href="{% url 'dashboard:staff_edit' staff.pk %}" class="btn btn-sm btn-outline-primary">
+                        <i class="bi bi-pencil"></i> Edit
+                    </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state">
+        <i class="bi bi-people"></i>
+        <h5>No staff accounts found</h5>
+        <p>Create accounts for your pharmacists and cashiers with the right role.</p>
+        <a href="{% url 'dashboard:staff_create' %}" class="btn btn-primary btn-sm">Add Staff Account</a>
+    </div>
+    {% endif %}
+    {% include 'includes/pagination.html' %}
+</div>
+{% endblock %}

@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% load humanize %}
+
+{% block title %}Inventory Valuation - PharmaFlow{% endblock %}
+{% block page_title %}Inventory Valuation &amp; Expiry Loss{% endblock %}
+
+{% block top_actions %}
+<a href="{% url 'reports:list' %}" class="btn btn-outline-secondary btn-sm me-2">
+    <i class="bi bi-arrow-left"></i> Monthly reports
+</a>
+<a href="{% url 'reports:inventory_csv' %}" class="btn btn-primary btn-sm">
+    <i class="bi bi-download"></i> Export CSV
+</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card">
+            <div class="stat-label">Stock value (cost)</div>
+            <div class="stat-value">₹{{ stock_value|floatformat:0|intcomma }}</div>
+            <small class="text-muted">Valid batches at purchase price</small>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card success">
+            <div class="stat-label">Retail value</div>
+            <div class="stat-value">₹{{ retail_value|floatformat:0|intcomma }}</div>
+            <small class="text-muted">Potential margin ₹{{ potential_margin|floatformat:0|intcomma }}</small>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card danger">
+            <div class="stat-label">Expired stock (cost)</div>
+            <div class="stat-value">₹{{ expired_value|floatformat:0|intcomma }}</div>
+            <small class="text-muted">{{ expired_batches|length }} batch{{ expired_batches|length|pluralize }} to write off</small>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="stat-card warning">
+            <div class="stat-label">Near expiry ≤ 90 days</div>
+            <div class="stat-value">₹{{ near_value|floatformat:0|intcomma }}</div>
+            <small class="text-muted">{{ near_batches|length }} batch{{ near_batches|length|pluralize }} at risk</small>
+        </div>
+    </div>
+</div>
+
+<div class="content-card mb-4">
+    <div class="card-header"><i class="bi bi-pie-chart text-primary"></i> Stock value by category</div>
+    <div class="card-body p-0">
+        {% if category_rows %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th class="text-center">Units</th>
+                        <th class="text-end">Cost value</th>
+                        <th class="text-end">Retail value</th>
+                        <th class="text-end">Margin</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in category_rows %}
+                    <tr>
+                        <td class="fw-semibold">{{ row.name }}</td>
+                        <td class="text-center">{{ row.units }}</td>
+                        <td class="text-end">₹{{ row.cost|floatformat:2|intcomma }}</td>
+                        <td class="text-end">₹{{ row.retail|floatformat:2|intcomma }}</td>
+                        <td class="text-end text-success">₹{{ row.margin|floatformat:2|intcomma }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state py-4"><p class="mb-0">No stock on hand.</p></div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="content-card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="bi bi-calendar-x text-danger"></i> Expired batches</span>
+        <span class="badge bg-danger">{{ expired_batches|length }}</span>
+    </div>
+    <div class="card-body p-0">
+        {% if expired_batches %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Medicine</th>
+                        <th>Batch</th>
+                        <th>Expired on</th>
+                        <th class="text-center">Units</th>
+                        <th class="text-end">Cost value</th>
+                        <th class="text-end">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for batch in expired_batches %}
+                    <tr class="table-danger">
+                        <td class="fw-semibold">{{ batch.medicine.name }}</td>
+                        <td>{{ batch.batch_number }}</td>
+                        <td>{{ batch.expiry_date|date:"d M Y" }}</td>
+                        <td class="text-center">{{ batch.quantity }}</td>
+                        <td class="text-end">₹{{ batch.stock_cost_value|floatformat:2|intcomma }}</td>
+                        <td class="text-end">
+                            <a href="{% url 'inventory:batch_adjust' batch.pk %}" class="btn btn-sm btn-danger">
+                                <i class="bi bi-trash"></i> Write off
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-state py-4"><i class="bi bi-check-circle text-success"></i><p>No expired stock.</p></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,17 +1,22 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.core.paginator import Paginator
 from django.db.models import Q
 
 from .models import Prescription
 from .forms import PrescriptionForm
+from dashboard.audit import log_action
+from dashboard.models import AuditLog
+from dashboard.permissions import pharmacist_or_manager_required, manager_required
 
 
 @login_required
 def prescription_list(request):
-    """List prescriptions with search support."""
-    query = request.GET.get('q', '')
-    prescriptions = Prescription.objects.all()
+    """List prescriptions with search, status filter and pagination."""
+    query = request.GET.get('q', '').strip()
+    status_filter = request.GET.get('status', '')
+    prescriptions = Prescription.objects.select_related('sale')
 
     if query:
         prescriptions = prescriptions.filter(
@@ -19,9 +24,20 @@ def prescription_list(request):
             Q(doctor_name__icontains=query) |
             Q(patient_phone__icontains=query)
         )
+    if status_filter == 'pending':
+        prescriptions = prescriptions.filter(sale__isnull=True)
+    elif status_filter == 'dispensed':
+        prescriptions = prescriptions.filter(sale__isnull=False)
+
+    paginator = Paginator(prescriptions, 20)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'prescriptions/prescription_list.html', {
-        'prescriptions': prescriptions, 'query': query
+        'page_obj': page_obj,
+        'prescriptions': page_obj.object_list,
+        'query': query,
+        'status_filter': status_filter,
+        'total_count': paginator.count,
     })
 
 
@@ -34,7 +50,7 @@ def prescription_detail(request, pk):
     })
 
 
-@login_required
+@pharmacist_or_manager_required
 def prescription_upload(request):
     """Upload a new prescription."""
     if request.method == 'POST':
@@ -43,6 +59,7 @@ def prescription_upload(request):
             prescription = form.save(commit=False)
             prescription.uploaded_by = request.user
             prescription.save()
+            log_action(request, AuditLog.ACTION_CREATE, obj=prescription)
             messages.success(request, f'Prescription for "{prescription.patient_name}" uploaded.')
             return redirect('prescriptions:prescription_detail', pk=prescription.pk)
     else:
@@ -52,7 +69,7 @@ def prescription_upload(request):
     })
 
 
-@login_required
+@pharmacist_or_manager_required
 def prescription_edit(request, pk):
     """Edit prescription metadata."""
     prescription = get_object_or_404(Prescription, pk=pk)
@@ -60,6 +77,7 @@ def prescription_edit(request, pk):
         form = PrescriptionForm(request.POST, request.FILES, instance=prescription)
         if form.is_valid():
             form.save()
+            log_action(request, AuditLog.ACTION_UPDATE, obj=prescription)
             messages.success(request, 'Prescription updated successfully.')
             return redirect('prescriptions:prescription_detail', pk=prescription.pk)
     else:
@@ -69,12 +87,16 @@ def prescription_edit(request, pk):
     })
 
 
-@login_required
+@manager_required
 def prescription_delete(request, pk):
     """Delete a prescription after confirmation."""
     prescription = get_object_or_404(Prescription, pk=pk)
     if request.method == 'POST':
         patient = prescription.patient_name
+        log_action(
+            request, AuditLog.ACTION_DELETE, obj=prescription,
+            details=f'Deleted prescription for {patient}.',
+        )
         prescription.delete()
         messages.success(request, f'Prescription for "{patient}" deleted.')
         return redirect('prescriptions:prescription_list')
