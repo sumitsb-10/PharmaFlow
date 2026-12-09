@@ -262,6 +262,32 @@ Render free web service  (Gunicorn + WhiteNoise)
 - Log in, create a sale, download a PDF, upload a prescription, and confirm the
   image opens through a signed B2 URL.
 
+### 5. Troubleshooting media uploads
+Log in as a Manager (or any staff user) and open
+`https://<your-app>.onrender.com/health/storage/`. It round-trips a tiny probe
+object through the configured storage and returns JSON:
+
+```json
+{"ok": true, "configured_s3": true, "backend": "DefaultStorage",
+ "bucket": "pharmaflow-media", "endpoint_host": "s3.us-west-004.backblazeb2.com",
+ "region": "us-west-004", "stage": "done", "signed_url": true}
+```
+
+On failure it reports `stage`, `error_type`, `error_code` and the provider
+message — e.g. `SignatureDoesNotMatch`, `AccessDenied`, `NoSuchBucket`, or
+`EndpointConnectionError`. Secrets are never returned. Common fixes:
+
+| Error | Fix |
+|---|---|
+| `AccessDenied` | Application key needs `readFiles`, `writeFiles`, `listFiles` |
+| `SignatureDoesNotMatch` | Key secret wrong, or `AWS_S3_REGION_NAME` ≠ endpoint region |
+| `NoSuchBucket` | Bucket name typo, or key scoped to another bucket |
+| `EndpointConnectionError` | `AWS_S3_ENDPOINT_URL` wrong (no trailing slash) |
+
+Storage environment values are trimmed of surrounding whitespace and quotes at
+startup, so a stray newline pasted into `AWS_ACCESS_KEY_ID` cannot break SigV4
+signing.
+
 > **Free-tier notes:** Render free services sleep after 15 minutes of
 > inactivity (~1 minute cold start) and have 512 MB RAM. Neon free databases
 > scale to zero after 5 minutes and resume in under a second.
