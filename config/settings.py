@@ -199,27 +199,42 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # project falls back to local disk (development).
 # Backblaze B2 is the default recommendation: 10 GB free, no credit card, and
 # private buckets need no payment history.
-USE_S3_MEDIA = bool(os.environ.get('AWS_STORAGE_BUCKET_NAME'))
+
+
+def _storage_env(name, default=None):
+    """Read a storage setting and strip paste artifacts.
+
+    Dashboards frequently store a trailing newline (or quotes) in secret
+    values. A newline in an access key produces an invalid SigV4 Authorization
+    header, which surfaces as "Invalid header value" and a failed upload.
+    """
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value.strip().strip('"\'').strip()
+
+
+USE_S3_MEDIA = bool(_storage_env('AWS_STORAGE_BUCKET_NAME'))
 
 if USE_S3_MEDIA:
     STORAGES = {
         'default': {
             'BACKEND': 'storages.backends.s3.S3Storage',
             'OPTIONS': {
-                'bucket_name': os.environ['AWS_STORAGE_BUCKET_NAME'],
-                'endpoint_url': os.environ.get('AWS_S3_ENDPOINT_URL'),
-                'access_key': os.environ.get('AWS_ACCESS_KEY_ID'),
-                'secret_key': os.environ.get('AWS_SECRET_ACCESS_KEY'),
+                'bucket_name': _storage_env('AWS_STORAGE_BUCKET_NAME'),
+                'endpoint_url': _storage_env('AWS_S3_ENDPOINT_URL'),
+                'access_key': _storage_env('AWS_ACCESS_KEY_ID'),
+                'secret_key': _storage_env('AWS_SECRET_ACCESS_KEY'),
                 # Backblaze B2 requires its bucket region (e.g. us-west-004).
                 # Cloudflare R2 uses 'auto'. Set AWS_S3_REGION_NAME accordingly.
-                'region_name': os.environ.get('AWS_S3_REGION_NAME', 'us-east-1'),
+                'region_name': _storage_env('AWS_S3_REGION_NAME', 'us-east-1'),
                 # S3-compatible providers such as B2/R2 do not use object ACLs;
                 # the bucket's own access policy controls privacy.
                 'default_acl': None,
                 # Generate time-limited signed URLs for private objects.
                 'querystring_auth': True,
                 'querystring_expire': int(
-                    os.environ.get('AWS_QUERYSTRING_EXPIRE', '3600')
+                    _storage_env('AWS_QUERYSTRING_EXPIRE', '3600')
                 ),
                 'file_overwrite': False,
                 'signature_version': 's3v4',
