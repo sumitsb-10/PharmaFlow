@@ -5,11 +5,12 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib.auth import views as auth_views
 
-from config.views import health
+from config.views import health, storage_health
 
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('health/', health, name='health'),
+    path('health/storage/', storage_health, name='storage_health'),
 
     # Authentication
     path('login/', auth_views.LoginView.as_view(

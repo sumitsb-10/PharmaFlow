@@ -1,3 +1,5 @@
+import logging
+
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -9,6 +11,14 @@ from .forms import PrescriptionForm
 from dashboard.audit import log_action
 from dashboard.models import AuditLog
 from dashboard.permissions import pharmacist_or_manager_required, manager_required
+
+logger = logging.getLogger(__name__)
+
+STORAGE_ERROR_MESSAGE = (
+    'The prescription image could not be saved to storage. '
+    'Please try again, or ask an administrator to verify the file storage '
+    'settings.'
+)
 
 
 @login_required
@@ -58,7 +68,14 @@ def prescription_upload(request):
         if form.is_valid():
             prescription = form.save(commit=False)
             prescription.uploaded_by = request.user
-            prescription.save()
+            try:
+                prescription.save()
+            except Exception:
+                logger.exception('Failed to store prescription image')
+                messages.error(request, STORAGE_ERROR_MESSAGE)
+                return render(request, 'prescriptions/prescription_form.html', {
+                    'form': form, 'title': 'Upload Prescription'
+                })
             log_action(request, AuditLog.ACTION_CREATE, obj=prescription)
             messages.success(request, f'Prescription for "{prescription.patient_name}" uploaded.')
             return redirect('prescriptions:prescription_detail', pk=prescription.pk)
@@ -76,7 +93,14 @@ def prescription_edit(request, pk):
     if request.method == 'POST':
         form = PrescriptionForm(request.POST, request.FILES, instance=prescription)
         if form.is_valid():
-            form.save()
+            try:
+                form.save()
+            except Exception:
+                logger.exception('Failed to store prescription image')
+                messages.error(request, STORAGE_ERROR_MESSAGE)
+                return render(request, 'prescriptions/prescription_form.html', {
+                    'form': form, 'title': 'Edit Prescription'
+                })
             log_action(request, AuditLog.ACTION_UPDATE, obj=prescription)
             messages.success(request, 'Prescription updated successfully.')
             return redirect('prescriptions:prescription_detail', pk=prescription.pk)
